@@ -1,320 +1,692 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b1230">
-<title>卡拉OK 點歌</title>
-<style>
-  :root {
-    --bg: #1b1230; --panel: #261a42; --panel2: #31235a; --text: #f4efff;
-    --muted: #a99bc9; --accent: #ff4fa3; --accent2: #7c5cff; --ok: #3ddc97; --danger: #ff6b6b;
-    --radius: 14px;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
-  body { min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); }
-  header { position: sticky; top: 0; z-index: 10; background: linear-gradient(var(--bg) 85%, transparent);
-    padding: 12px 14px 10px; padding-top: calc(12px + env(safe-area-inset-top)); }
-  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  h1 { font-size: 18px; margin: 0; letter-spacing: .5px; }
-  h1 small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
-  .qbtn { background: var(--accent2); color: #fff; border: 0; border-radius: 999px; padding: 8px 14px;
-    font-size: 14px; font-weight: 600; cursor: pointer; }
-  .qbtn b { background: #fff; color: var(--accent2); border-radius: 999px; padding: 0 7px; margin-left: 4px; }
-  .search { position: relative; }
-  .search input { width: 100%; font-size: 17px; padding: 13px 40px 13px 16px; border-radius: var(--radius);
-    border: 2px solid transparent; background: var(--panel); color: var(--text); outline: none; }
-  .search input:focus { border-color: var(--accent); }
-  .search button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none;
-    border: 0; color: var(--muted); font-size: 20px; padding: 6px 8px; cursor: pointer; display: none; }
-  .hint { color: var(--muted); font-size: 12px; margin: 8px 2px 0; line-height: 1.5; }
-  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip { flex: none; background: var(--panel); color: var(--muted); border: 0; border-radius: 999px;
-    padding: 6px 13px; font-size: 13px; cursor: pointer; }
-  .chip.on { background: var(--accent); color: #fff; font-weight: 600; }
-  main { padding: 4px 14px 90px; max-width: 720px; margin: 0 auto; }
-  .count { color: var(--muted); font-size: 12px; margin: 6px 2px 8px; }
-  .song { display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: var(--radius);
-    padding: 11px 12px 11px 14px; margin-bottom: 8px; }
-  .song .info { flex: 1; min-width: 0; }
-  /* 第一行：編號 + 歌名 */
-  .song .t { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 600; min-width: 0; }
-  .song .t .sid { flex: none; color: var(--accent); font-weight: 800; }
-  .song .t .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* 第二行：歌手 + 語言標籤 + 媒體標籤 */
-  .song .a { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
-  .song .a .artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .song .a .tag { flex: none; font-size: 11px; background: var(--panel2); border-radius: 6px; padding: 1px 6px; }
-  .req { flex: none; background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 10px 14px;
-    font-size: 14px; font-weight: 700; cursor: pointer; }
-  .req[disabled] { background: var(--panel2); color: var(--muted); }
-  .more { display: block; width: 100%; background: var(--panel); color: var(--text); border: 0; border-radius: var(--radius);
-    padding: 13px; font-size: 14px; cursor: pointer; margin-top: 4px; }
-  .more[hidden] { display: none; }
-  .empty { text-align: center; color: var(--muted); padding: 40px 10px; line-height: 1.8; }
 
-  /* 彈出面板 */
-  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; z-index: 30; }
-  .sheet-bg.open { display: block; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; background: var(--panel); border-radius: 20px 20px 0 0;
-    padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 80vh; overflow-y: auto;
-    transform: translateY(105%); transition: transform .22s ease; max-width: 720px; margin: 0 auto; }
-  .sheet.open { transform: none; }
-  .sheet h2 { margin: 0 0 12px; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
-  .sheet h2 button { background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; }
-  .qrow { display: flex; align-items: center; gap: 10px; background: var(--panel2); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
-  .qrow .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent2); color: #fff;
-    display: grid; place-items: center; font-size: 13px; font-weight: 700; }
-  .qrow:first-child .n { background: var(--ok); color: #003d24; }
-  .qrow .info { flex: 1; min-width: 0; }
-  .qrow .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .qrow .a { color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .qrow button { flex: none; border: 0; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .qrow .rm { background: transparent; color: var(--danger); }
-  .qrow .t .sid { color: var(--accent); font-weight: 800; margin-right: 6px; }
-  .actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-  .actions[hidden] { display: none; }
-  .copyall { flex: 1; background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; }
-  .clearall { flex: none; background: none; border: 0; color: var(--muted); font-size: 13px; padding: 10px 12px; cursor: pointer; }
-  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
-    background: #fff; color: #111; padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: 0;
-    transition: .25s; z-index: 50; pointer-events: none; max-width: 90vw; text-align: center; }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  .toast.err { background: var(--danger); color: #fff; }
-</style>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1230">
+  <title>卡拉OK 點歌</title>
+  <style>
+    :root {
+      --bg: #1b1230;
+      --panel: #261a42;
+      --panel2: #31235a;
+      --text: #f4efff;
+      --muted: #a99bc9;
+      --accent: #ff4fa3;
+      --accent2: #7c5cff;
+      --ok: #3ddc97;
+      --danger: #ff6b6b;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: linear-gradient(var(--bg) 85%, transparent);
+      padding: 12px 14px 10px;
+      padding-top: calc(12px + env(safe-area-inset-top));
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0;
+      letter-spacing: .5px;
+    }
+
+    h1 small {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 12px;
+      margin-left: 6px;
+    }
+
+    .qbtn {
+      background: var(--accent2);
+      color: #fff;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .qbtn b {
+      background: #fff;
+      color: var(--accent2);
+      border-radius: 999px;
+      padding: 0 7px;
+      margin-left: 4px;
+    }
+
+    .search {
+      position: relative;
+    }
+
+    .search input {
+      width: 100%;
+      font-size: 17px;
+      padding: 13px 40px 13px 16px;
+      border-radius: var(--radius);
+      border: 2px solid transparent;
+      background: var(--panel);
+      color: var(--text);
+      outline: none;
+    }
+
+    .search input:focus {
+      border-color: var(--accent);
+    }
+
+    .search button {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 20px;
+      padding: 6px 8px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 8px 2px 0;
+      line-height: 1.5;
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 0 2px;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex: none;
+      background: var(--panel);
+      color: var(--muted);
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .chip.on {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    main {
+      padding: 4px 14px 90px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .count {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 6px 2px 8px;
+    }
+
+    .song {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 11px 12px 11px 14px;
+      margin-bottom: 8px;
+    }
+
+    .song .info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* 第一行：編號 + 歌名 */
+    .song .t {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      min-width: 0;
+    }
+
+    .song .t .sid {
+      flex: none;
+      color: var(--accent);
+      font-weight: 800;
+    }
+
+    .song .t .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 第二行：歌手 + 語言標籤 + 媒體標籤 */
+    .song .a {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+      min-width: 0;
+    }
+
+    .song .a .artist {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .song .a .tag {
+      flex: none;
+      font-size: 11px;
+      background: var(--panel2);
+      border-radius: 6px;
+      padding: 1px 6px;
+    }
+
+    .req {
+      flex: none;
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .req[disabled] {
+      background: var(--panel2);
+      color: var(--muted);
+    }
+
+    .more {
+      display: block;
+      width: 100%;
+      background: var(--panel);
+      color: var(--text);
+      border: 0;
+      border-radius: var(--radius);
+      padding: 13px;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    .more[hidden] {
+      display: none;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 10px;
+      line-height: 1.8;
+    }
+
+    /* 彈出面板 */
+    .sheet-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .55);
+      display: none;
+      z-index: 30;
+    }
+
+    .sheet-bg.open {
+      display: block;
+    }
+
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 31;
+      background: var(--panel);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+      max-height: 80vh;
+      overflow-y: auto;
+      transform: translateY(105%);
+      transition: transform .22s ease;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .sheet.open {
+      transform: none;
+    }
+
+    .sheet h2 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sheet h2 button {
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .qrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .qrow .n {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent2);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .qrow:first-child .n {
+      background: var(--ok);
+      color: #003d24;
+    }
+
+    .qrow .info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .qrow .t {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .qrow .a {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .qrow button {
+      flex: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .qrow .rm {
+      background: transparent;
+      color: var(--danger);
+    }
+
+    .qrow .t .sid {
+      color: var(--accent);
+      font-weight: 800;
+      margin-right: 6px;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .actions[hidden] {
+      display: none;
+    }
+
+    .copyall {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .clearall {
+      flex: none;
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 20px);
+      background: #fff;
+      color: #111;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      opacity: 0;
+      transition: .25s;
+      z-index: 50;
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast.err {
+      background: var(--danger);
+      color: #fff;
+    }
+  </style>
 </head>
+
 <body>
 
-<header>
-  <div class="top">
-    <h1>🎤 點歌<small id="total"></small></h1>
-    <button class="qbtn" id="openQueue">我的清單<b id="qcount">0</b></button>
+  <header>
+    <div class="top">
+      <h1>🎤 點歌<small id="total"></small></h1>
+      <button class="qbtn" id="openQueue">我的清單<b id="qcount">0</b></button>
+    </div>
+    <div class="search">
+      <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
+        spellcheck="false" placeholder="搜尋歌名、歌手、編號">
+      <button id="clear" aria-label="清除">✕</button>
+    </div>
+    <div class="hint" id="hint">可用拼音縮寫，例如 <b>zjl</b> 找周杰倫；也可以空白隔開，例如 <b>zjl 晴天</b></div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <main>
+    <div class="count" id="count"></div>
+    <div id="list"></div>
+    <button class="more" id="more" hidden>顯示更多</button>
+  </main>
+
+  <div class="sheet-bg" id="bg"></div>
+
+  <!-- 我的點歌清單 -->
+  <div class="sheet" id="queueSheet">
+    <h2>我的點歌清單<button data-close>✕</button></h2>
+    <div id="queueList"></div>
+    <div class="actions" id="actions" hidden>
+      <button class="copyall" id="copyAll">📋 複製全部</button>
+      <button class="clearall" id="clearAll">清空清單</button>
+    </div>
   </div>
-  <div class="search">
-    <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
-           spellcheck="false" placeholder="搜尋歌名、歌手、編號">
-    <button id="clear" aria-label="清除">✕</button>
-  </div>
-  <div class="hint" id="hint">可用拼音縮寫，例如 <b>zjl</b> 找周杰倫；也可以空白隔開，例如 <b>zjl 晴天</b></div>
-  <div class="chips" id="chips"></div>
-</header>
 
-<main>
-  <div class="count" id="count"></div>
-  <div id="list"></div>
-  <button class="more" id="more" hidden>顯示更多</button>
-</main>
+  <div class="toast" id="toast"></div>
 
-<div class="sheet-bg" id="bg"></div>
+  <script>
+    /* ====== 設定 (只需要改這裡) ====== */
+    const CONFIG = {
+      SONGS_URL: "songs.json",
+      PAGE_SIZE: 50,
+      // lang / media_type 代碼對照，依你的 Sheets 填寫；沒填的會直接顯示原本代碼
+      // 例: LANG_LABELS: { "1": "國語", "2": "台語", "A": "英語" }
+      LANG_LABELS: { "1": "國", "2": "台", "3": "英", "4": "日", "5": "粵", "6": "兒", "7": "客", "8": "山", "11": "音" },
+      MEDIA_LABELS: { "0": "MIDI", "M": "MIDI", "1": "原聲原影", "V": "原聲原影", "K": "原聲原影", "2": "伴唱", "P": "伴唱" },
 
-<!-- 我的點歌清單 -->
-<div class="sheet" id="queueSheet">
-  <h2>我的點歌清單<button data-close>✕</button></h2>
-  <div id="queueList"></div>
-  <div class="actions" id="actions" hidden>
-    <button class="copyall" id="copyAll">📋 複製全部</button>
-    <button class="clearall" id="clearAll">清空清單</button>
-  </div>
-</div>
 
-<div class="toast" id="toast"></div>
+    };
+    /* ================================= */
 
-<script>
-/* ====== 設定 (只需要改這裡) ====== */
-const CONFIG = {
-  SONGS_URL: "songs.json",
-  PAGE_SIZE: 50,
-  // lang / media_type 代碼對照，依你的 Sheets 填寫；沒填的會直接顯示原本代碼
-  // 例: LANG_LABELS: { "1": "國語", "2": "台語", "A": "英語" }
-  LANG_LABELS: { "1": "國", "2": "台", "4": "日", "5": "粵", "6": "兒", "E": "英" },
-  MEDIA_LABELS: { "0": "多媒體", "V": "原唱", "K": "伴唱", "L": "純音樂", "C": "卡拉OK" },
-};
-/* ================================= */
+    const $ = id => document.getElementById(id);
 
-const $ = id => document.getElementById(id);
+    let songs = [];        // {id,title,artist,lang,media,hay}
+    let filtered = [];
+    let shown = 0;
+    let langFilter = "";
+    // 我的點歌清單：只存在這支手機 (localStorage)，不需要後端
+    let queue = [];
+    try { queue = JSON.parse(localStorage.getItem("myList") || "[]"); } catch (e) { queue = []; }
+    const saveList = () => { try { localStorage.setItem("myList", JSON.stringify(queue)); } catch (e) { } };
 
-let songs = [];        // {id,title,artist,lang,media,hay}
-let filtered = [];
-let shown = 0;
-let langFilter = "";
-// 我的點歌清單：只存在這支手機 (localStorage)，不需要後端
-let queue = [];
-try { queue = JSON.parse(localStorage.getItem("myList") || "[]"); } catch (e) { queue = []; }
-const saveList = () => { try { localStorage.setItem("myList", JSON.stringify(queue)); } catch (e) {} };
-
-/* ---------- 工具 ---------- */
-function el(tag, props = {}, ...kids) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === "class") n.className = v;
-    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
-    else n.setAttribute(k, v);
-  }
-  for (const c of kids) n.append(c);
-  return n;
-}
-const norm = s => (s || "").normalize("NFKC").toLowerCase();
-function toast(msg, err) {
-  const t = $("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.className = "toast", 2200);
-}
-const langName = c => CONFIG.LANG_LABELS[c] || c;
-const mediaName = c => CONFIG.MEDIA_LABELS[c] || c;
-
-/* ---------- 載入歌單 ---------- */
-async function loadSongs() {
-  const res = await fetch(CONFIG.SONGS_URL, { cache: "no-cache" });
-  const d = await res.json();
-  songs = d.s.map(r => ({
-    id: r[0], title: r[1], artist: r[2], lang: r[3], media: r[4],
-    hay: norm(r[0] + " " + r[1] + " " + r[2] + " " + r[5] + " " + r[6]),
-    tl: norm(r[1]), al: norm(r[2]),
-  }));
-  $("total").textContent = songs.length.toLocaleString() + " 首";
-  buildChips();
-  search();
-}
-
-function buildChips() {
-  const counts = {};
-  songs.forEach(s => { if (s.lang) counts[s.lang] = (counts[s.lang] || 0) + 1; });
-  const box = $("chips"); box.replaceChildren();
-  const mk = (code, label) => {
-    const b = el("button", { class: "chip" + (langFilter === code ? " on" : "") }, label);
-    b.addEventListener("click", () => { langFilter = code; buildChips(); search(); });
-    box.append(b);
-  };
-  mk("", "全部");
-  Object.keys(counts).sort((a, b) => counts[b] - counts[a]).forEach(c => mk(c, langName(c)));
-}
-
-/* ---------- 搜尋 ---------- */
-function search() {
-  const q = norm($("q").value).trim();
-  const tokens = q ? q.split(/\s+/) : [];
-  $("clear").style.display = q ? "block" : "none";
-  $("hint").hidden = !!q;
-
-  const out = [];
-  for (const s of songs) {
-    if (langFilter && s.lang !== langFilter) continue;
-    let score = 0, ok = true;
-    for (const t of tokens) {
-      if (!s.hay.includes(t)) { ok = false; break; }
-      if (s.id === t) score += 100;
-      else if (s.tl.startsWith(t)) score += 30;
-      else if (s.tl.includes(t)) score += 20;
-      else if (s.al.includes(t)) score += 10;
+    /* ---------- 工具 ---------- */
+    function el(tag, props = {}, ...kids) {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === "class") n.className = v;
+        else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+        else n.setAttribute(k, v);
+      }
+      for (const c of kids) n.append(c);
+      return n;
     }
-    if (ok) { s._score = score; out.push(s); }
-  }
-  if (tokens.length) out.sort((a, b) => b._score - a._score);
-  filtered = out; shown = 0;
-  $("list").replaceChildren();
-  $("count").textContent = tokens.length || langFilter ? `找到 ${out.length.toLocaleString()} 首` : "";
-  renderMore();
-}
+    const norm = s => (s || "").normalize("NFKC").toLowerCase();
+    function toast(msg, err) {
+      const t = $("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(toast._t); toast._t = setTimeout(() => t.className = "toast", 2200);
+    }
+    const langName = c => CONFIG.LANG_LABELS[c] || c;
+    const mediaName = c => CONFIG.MEDIA_LABELS[c] || c;
 
-function queued(id) { return queue.some(i => i.id === id); }
+    /* ---------- 載入歌單 ---------- */
+    async function loadSongs() {
+      const res = await fetch(CONFIG.SONGS_URL, { cache: "no-cache" });
+      const d = await res.json();
+      songs = d.s.map(r => ({
+        id: r[0], title: r[1], artist: r[2], lang: r[3], media: r[4],
+        hay: norm(r[0] + " " + r[1] + " " + r[2] + " " + r[5] + " " + r[6]),
+        tl: norm(r[1]), al: norm(r[2]),
+      }));
+      $("total").textContent = songs.length.toLocaleString() + " 首";
+      buildChips();
+      search();
+    }
 
-function renderMore() {
-  const list = $("list");
-  if (!filtered.length) {
-    list.replaceChildren(el("div", { class: "empty" }, "找不到這首歌", el("br"), "試試少打幾個字，或改用拼音縮寫"));
-    $("more").hidden = true; return;
-  }
-  const frag = document.createDocumentFragment();
-  for (const s of filtered.slice(shown, shown + CONFIG.PAGE_SIZE)) {
-    const line2 = el("div", { class: "a" }, el("span", { class: "artist" }, s.artist || "—"));
-    if (s.lang) line2.append(el("span", { class: "tag" }, langName(s.lang)));
-    if (s.media) line2.append(el("span", { class: "tag" }, mediaName(s.media)));
-    const btn = el("button", { class: "req", "data-id": s.id }, queued(s.id) ? "已點" : "點歌");
-    if (queued(s.id)) btn.disabled = true;
-    btn.addEventListener("click", () => addSong(s));
-    frag.append(el("div", { class: "song" },
-      el("div", { class: "info" },
-        el("div", { class: "t" }, el("span", { class: "sid" }, "#" + s.id), el("span", { class: "name" }, s.title)),
-        line2),
-      btn));
-  }
-  list.append(frag);
-  shown = Math.min(shown + CONFIG.PAGE_SIZE, filtered.length);
-  $("more").hidden = shown >= filtered.length;
-  $("more").textContent = `顯示更多（還有 ${(filtered.length - shown).toLocaleString()} 首）`;
-}
+    function buildChips() {
+      const counts = {};
+      songs.forEach(s => { if (s.lang) counts[s.lang] = (counts[s.lang] || 0) + 1; });
+      const box = $("chips"); box.replaceChildren();
+      const mk = (code, label) => {
+        const b = el("button", { class: "chip" + (langFilter === code ? " on" : "") }, label);
+        b.addEventListener("click", () => { langFilter = code; buildChips(); search(); });
+        box.append(b);
+      };
+      mk("", "全部");
+      Object.keys(counts).sort((a, b) => counts[b] - counts[a]).forEach(c => mk(c, langName(c)));
+    }
 
-function refreshButtons() {
-  document.querySelectorAll(".req[data-id]").forEach(b => {
-    const q = queued(b.dataset.id); b.disabled = q; b.textContent = q ? "已點" : "點歌";
-  });
-}
+    /* ---------- 搜尋 ---------- */
+    function search() {
+      const q = norm($("q").value).trim();
+      const tokens = q ? q.split(/\s+/) : [];
+      $("clear").style.display = q ? "block" : "none";
+      $("hint").hidden = !!q;
 
-/* ---------- 面板開關 ---------- */
-function openSheet(id) { $("bg").classList.add("open"); $(id).classList.add("open"); }
-function closeSheets() { $("bg").classList.remove("open"); document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open")); }
+      const out = [];
+      for (const s of songs) {
+        if (langFilter && s.lang !== langFilter) continue;
+        let score = 0, ok = true;
+        for (const t of tokens) {
+          if (!s.hay.includes(t)) { ok = false; break; }
+          if (s.id === t) score += 100;
+          else if (s.tl.startsWith(t)) score += 30;
+          else if (s.tl.includes(t)) score += 20;
+          else if (s.al.includes(t)) score += 10;
+        }
+        if (ok) { s._score = score; out.push(s); }
+      }
+      if (tokens.length) out.sort((a, b) => b._score - a._score);
+      filtered = out; shown = 0;
+      $("list").replaceChildren();
+      $("count").textContent = tokens.length || langFilter ? `找到 ${out.length.toLocaleString()} 首` : "";
+      renderMore();
+    }
 
-/* ---------- 我的清單 ---------- */
-function addSong(s) {
-  if (queued(s.id)) return;
-  queue.push({ id: s.id, title: s.title, artist: s.artist });
-  saveList(); updateList();
-  toast("已加入我的清單 🎉");
-}
+    function queued(id) { return queue.some(i => i.id === id); }
 
-function removeSong(id) {
-  queue = queue.filter(i => i.id !== id);
-  saveList(); updateList();
-}
+    function renderMore() {
+      const list = $("list");
+      if (!filtered.length) {
+        list.replaceChildren(el("div", { class: "empty" }, "找不到這首歌", el("br"), "試試少打幾個字，或改用拼音縮寫"));
+        $("more").hidden = true; return;
+      }
+      const frag = document.createDocumentFragment();
+      for (const s of filtered.slice(shown, shown + CONFIG.PAGE_SIZE)) {
+        const line2 = el("div", { class: "a" }, el("span", { class: "artist" }, s.artist || "—"));
+        if (s.lang) line2.append(el("span", { class: "tag" }, langName(s.lang)));
+        if (s.media) line2.append(el("span", { class: "tag" }, mediaName(s.media)));
+        const btn = el("button", { class: "req", "data-id": s.id }, queued(s.id) ? "已點" : "點歌");
+        if (queued(s.id)) btn.disabled = true;
+        btn.addEventListener("click", () => addSong(s));
+        frag.append(el("div", { class: "song" },
+          el("div", { class: "info" },
+            el("div", { class: "t" }, el("span", { class: "sid" }, "#" + s.id), el("span", { class: "name" }, s.title)),
+            line2),
+          btn));
+      }
+      list.append(frag);
+      shown = Math.min(shown + CONFIG.PAGE_SIZE, filtered.length);
+      $("more").hidden = shown >= filtered.length;
+      $("more").textContent = `顯示更多（還有 ${(filtered.length - shown).toLocaleString()} 首）`;
+    }
 
-function updateList() {
-  $("qcount").textContent = queue.length;
-  renderQueue(); refreshButtons();
-}
+    function refreshButtons() {
+      document.querySelectorAll(".req[data-id]").forEach(b => {
+        const q = queued(b.dataset.id); b.disabled = q; b.textContent = q ? "已點" : "點歌";
+      });
+    }
 
-function renderQueue() {
-  const box = $("queueList");
-  $("actions").hidden = !queue.length;
-  if (!queue.length) { box.replaceChildren(el("div", { class: "empty" }, "還沒有點歌", el("br"), "搜尋後按「點歌」就會加到這裡")); return; }
-  box.replaceChildren(...queue.map((it, i) => el("div", { class: "qrow" },
-    el("div", { class: "n" }, String(i + 1)),
-    el("div", { class: "info" },
-      el("div", { class: "t" }, el("span", { class: "sid" }, "#" + it.id), it.title),
-      el("div", { class: "a" }, it.artist || "—")),
-    el("button", { class: "rm", onclick: () => removeSong(it.id) }, "移除"))));
-}
+    /* ---------- 面板開關 ---------- */
+    function openSheet(id) { $("bg").classList.add("open"); $(id).classList.add("open"); }
+    function closeSheets() { $("bg").classList.remove("open"); document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open")); }
 
-/* ---------- 事件 ---------- */
-let timer;
-$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 100); }); // 含注音輸入法組字中也會即時搜尋
-$("clear").addEventListener("click", () => { $("q").value = ""; search(); $("q").focus(); });
-$("q").addEventListener("keydown", e => { if (e.key === "Enter") $("q").blur(); });
-$("more").addEventListener("click", renderMore);
-$("openQueue").addEventListener("click", () => { renderQueue(); openSheet("queueSheet"); });
-// 複製格式：每行「編號. #歌曲編號 歌名 - 歌手」，可貼到 LINE / 備忘錄
-async function copyList() {
-  const text = queue.map((it, i) => `${i + 1}. #${it.id} ${it.title}${it.artist ? " - " + it.artist : ""}`).join("\n");
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch (e) {                       // 舊瀏覽器備援
-    const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text;
-    document.body.append(ta); ta.select();
-    let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {}
-    ta.remove();
-    if (!ok) { toast("複製失敗，請手動選取", true); return; }
-  }
-  toast(`已複製 ${queue.length} 首 ✓`);
-}
-$("copyAll").addEventListener("click", copyList);
-$("clearAll").addEventListener("click", () => { if (confirm("確定清空我的點歌清單？")) { queue = []; saveList(); updateList(); } });
-$("bg").addEventListener("click", closeSheets);
-document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeSheets));
+    /* ---------- 我的清單 ---------- */
+    function addSong(s) {
+      if (queued(s.id)) return;
+      queue.push({ id: s.id, title: s.title, artist: s.artist });
+      saveList(); updateList();
+      toast("已加入我的清單 🎉");
+    }
 
-/* ---------- 啟動 ---------- */
-loadSongs().catch(() => { $("list").replaceChildren(el("div", { class: "empty" }, "歌單載入失敗，請重新整理")); });
-updateList();
-</script>
+    function removeSong(id) {
+      queue = queue.filter(i => i.id !== id);
+      saveList(); updateList();
+    }
+
+    function updateList() {
+      $("qcount").textContent = queue.length;
+      renderQueue(); refreshButtons();
+    }
+
+    function renderQueue() {
+      const box = $("queueList");
+      $("actions").hidden = !queue.length;
+      if (!queue.length) { box.replaceChildren(el("div", { class: "empty" }, "還沒有點歌", el("br"), "搜尋後按「點歌」就會加到這裡")); return; }
+      box.replaceChildren(...queue.map((it, i) => el("div", { class: "qrow" },
+        el("div", { class: "n" }, String(i + 1)),
+        el("div", { class: "info" },
+          el("div", { class: "t" }, el("span", { class: "sid" }, "#" + it.id), it.title),
+          el("div", { class: "a" }, it.artist || "—")),
+        el("button", { class: "rm", onclick: () => removeSong(it.id) }, "移除"))));
+    }
+
+    /* ---------- 事件 ---------- */
+    let timer;
+    $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 100); }); // 含注音輸入法組字中也會即時搜尋
+    $("clear").addEventListener("click", () => { $("q").value = ""; search(); $("q").focus(); });
+    $("q").addEventListener("keydown", e => { if (e.key === "Enter") $("q").blur(); });
+    $("more").addEventListener("click", renderMore);
+    $("openQueue").addEventListener("click", () => { renderQueue(); openSheet("queueSheet"); });
+    // 複製格式：每行「編號. #歌曲編號 歌名 - 歌手」，可貼到 LINE / 備忘錄
+    async function copyList() {
+      const text = queue.map((it, i) => `${i + 1}. #${it.id} ${it.title}${it.artist ? " - " + it.artist : ""}`).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {                       // 舊瀏覽器備援
+        const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text;
+        document.body.append(ta); ta.select();
+        let ok = false; try { ok = document.execCommand("copy"); } catch (e2) { }
+        ta.remove();
+        if (!ok) { toast("複製失敗，請手動選取", true); return; }
+      }
+      toast(`已複製 ${queue.length} 首 ✓`);
+    }
+    $("copyAll").addEventListener("click", copyList);
+    $("clearAll").addEventListener("click", () => { if (confirm("確定清空我的點歌清單？")) { queue = []; saveList(); updateList(); } });
+    $("bg").addEventListener("click", closeSheets);
+    document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeSheets));
+
+    /* ---------- 啟動 ---------- */
+    loadSongs().catch(() => { $("list").replaceChildren(el("div", { class: "empty" }, "歌單載入失敗，請重新整理")); });
+    updateList();
+  </script>
 </body>
+
 </html>
