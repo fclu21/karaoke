@@ -75,8 +75,10 @@
   .qrow button { flex: none; border: 0; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .qrow .rm { background: transparent; color: var(--danger); }
   .qrow .t .sid { color: var(--accent); font-weight: 800; margin-right: 6px; }
-  .clearall { display: block; margin: 14px auto 0; background: none; border: 0; color: var(--muted); font-size: 13px; padding: 8px 14px; cursor: pointer; }
-  .clearall[hidden] { display: none; }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .actions[hidden] { display: none; }
+  .copyall { flex: 1; background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .clearall { flex: none; background: none; border: 0; color: var(--muted); font-size: 13px; padding: 10px 12px; cursor: pointer; }
   .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px);
     background: #fff; color: #111; padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: 0;
     transition: .25s; z-index: 50; pointer-events: none; max-width: 90vw; text-align: center; }
@@ -112,7 +114,10 @@
 <div class="sheet" id="queueSheet">
   <h2>我的點歌清單<button data-close>✕</button></h2>
   <div id="queueList"></div>
-  <button class="clearall" id="clearAll" hidden>清空清單</button>
+  <div class="actions" id="actions" hidden>
+    <button class="copyall" id="copyAll">📋 複製全部</button>
+    <button class="clearall" id="clearAll">清空清單</button>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -271,7 +276,7 @@ function updateList() {
 
 function renderQueue() {
   const box = $("queueList");
-  $("clearAll").hidden = !queue.length;
+  $("actions").hidden = !queue.length;
   if (!queue.length) { box.replaceChildren(el("div", { class: "empty" }, "還沒有點歌", el("br"), "搜尋後按「點歌」就會加到這裡")); return; }
   box.replaceChildren(...queue.map((it, i) => el("div", { class: "qrow" },
     el("div", { class: "n" }, String(i + 1)),
@@ -288,6 +293,21 @@ $("clear").addEventListener("click", () => { $("q").value = ""; search(); $("q")
 $("q").addEventListener("keydown", e => { if (e.key === "Enter") $("q").blur(); });
 $("more").addEventListener("click", renderMore);
 $("openQueue").addEventListener("click", () => { renderQueue(); openSheet("queueSheet"); });
+// 複製格式：每行「編號. #歌曲編號 歌名 - 歌手」，可貼到 LINE / 備忘錄
+async function copyList() {
+  const text = queue.map((it, i) => `${i + 1}. #${it.id} ${it.title}${it.artist ? " - " + it.artist : ""}`).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {                       // 舊瀏覽器備援
+    const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text;
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {}
+    ta.remove();
+    if (!ok) { toast("複製失敗，請手動選取", true); return; }
+  }
+  toast(`已複製 ${queue.length} 首 ✓`);
+}
+$("copyAll").addEventListener("click", copyList);
 $("clearAll").addEventListener("click", () => { if (confirm("確定清空我的點歌清單？")) { queue = []; saveList(); updateList(); } });
 $("bg").addEventListener("click", closeSheets);
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeSheets));

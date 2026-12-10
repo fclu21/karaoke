@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 """
 歌單主資料庫 (SQLite) 管理工具。
 
@@ -8,6 +8,7 @@
     python songs_db.py import songs.csv            # 匯入/更新 (依 song_id 新增或覆蓋)
     python songs_db.py import songs.csv --sync     # 同上，且刪除 CSV 裡已不存在的歌
     python songs_db.py export -o songs.json        # 從資料庫輸出給網頁用的 JSON
+    python songs_db.py from-json songs.json        # 反向：用 songs.json 還原/重建資料庫
     python songs_db.py search 周杰倫 晴天           # 命令列查詢 (支援拼音縮寫)
     python songs_db.py stats                       # 統計
 
@@ -17,6 +18,7 @@
     con.execute("SELECT * FROM songs WHERE artist LIKE ?", ("%周杰倫%",))
 """
 import argparse
+import json
 import sqlite3
 import sys
 from datetime import datetime
@@ -94,6 +96,26 @@ def cmd_export(a):
     dump_json([list(r) for r in rows], a.output)
 
 
+def cmd_from_json(a):
+    """用 songs.json 重建資料庫 (資料庫遺失時使用)。"""
+    d = json.load(open(a.input, encoding="utf-8"))
+    if d.get("f") != ["id", "title", "artist", "lang", "media", "py", "zy"]:
+        sys.exit(f"不認得的 JSON 欄位格式: {d.get('f')}")
+    con = connect(a.db)
+    now = datetime.now().isoformat(timespec="seconds")
+    before = con.execute("SELECT COUNT(*) FROM songs").fetchone()[0]
+    con.executemany(
+        """INSERT INTO songs (song_id,title,artist,lang,media_type,py,zy,updated_at)
+           VALUES (?,?,?,?,?,?,?,?)
+           ON CONFLICT(song_id) DO UPDATE SET title=excluded.title, artist=excluded.artist,
+           lang=excluded.lang, media_type=excluded.media_type, py=excluded.py, zy=excluded.zy,
+           updated_at=excluded.updated_at""",
+        [(r[0], r[1], r[2], r[3], r[4], r[5], r[6], now) for r in d["s"]])
+    con.commit()
+    total = con.execute("SELECT COUNT(*) FROM songs").fetchone()[0]
+    print(f"已從 {a.input} 還原 {len(d['s'])} 首 (資料庫原有 {before} 首，現共 {total} 首)")
+
+
 def cmd_search(a):
     con = connect(a.db)
     where, args = [], []
@@ -129,6 +151,8 @@ def main():
     p.set_defaults(fn=cmd_import)
     p = sub.add_parser("export"); p.add_argument("-o", "--output", default="songs.json")
     p.set_defaults(fn=cmd_export)
+    p = sub.add_parser("from-json"); p.add_argument("input", nargs="?", default="songs.json")
+    p.set_defaults(fn=cmd_from_json)
     p = sub.add_parser("search"); p.add_argument("keywords", nargs="+"); p.add_argument("-n", "--limit", type=int, default=30)
     p.set_defaults(fn=cmd_search)
     p = sub.add_parser("stats"); p.set_defaults(fn=cmd_stats)

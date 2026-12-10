@@ -3,8 +3,9 @@
 產生 QR code 圖片。
 
 用法:
-    python3 make_qr.py https://你的帳號.github.io/你的repo/
-    python3 make_qr.py https://你的帳號.github.io/你的repo/ -o qr.png
+
+    python make_qr.py https://fclu21.github.io/karaoke/
+    python make_qr.py https://fclu21.github.io/karaoke/ -o qr.png
 
 安裝:  pip install "qrcode[pil]"
 """
