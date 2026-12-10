@@ -3,8 +3,8 @@
 產生 QR code 圖片。
 
 用法:
-    python make_qr.py https://你的帳號.github.io/你的repo/
-    python make_qr.py https://你的帳號.github.io/你的repo/ -o qr.png
+    python3 make_qr.py https://你的帳號.github.io/你的repo/
+    python3 make_qr.py https://你的帳號.github.io/你的repo/ -o qr.png
 
 安裝:  pip install "qrcode[pil]"
 """

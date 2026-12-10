@@ -3,8 +3,8 @@
 把從 Google Sheets 匯出的歌單 (CSV 或 TSV) 轉成精簡的 songs.json。
 
 用法:
-    python build_songs.py songs.csv            # 輸出 songs.json
-    python build_songs.py songs.csv -o web/songs.json
+    python3 build_songs.py songs.csv            # 輸出 songs.json
+    python3 build_songs.py songs.csv -o web/songs.json
 
 Sheets 匯出方式: 檔案 → 下載 → 逗號分隔值 (.csv)
 必要欄位: song_id, title, artist, lang, media_type

@@ -3,12 +3,11 @@
 ## 檔案
 | 檔案 | 用途 |
 |---|---|
-| `index.html` | 客人用的搜尋＋點歌頁（放 GitHub Pages） |
+| `index.html` | 客人用的搜尋＋點歌頁（放 GitHub Pages，不需任何後端） |
 | `songs.json` | 歌單（由 build_songs.py 產生，目前是 9 首範例） |
 | `songs_db.py` | **主資料庫管理**：CSV → songs.db (SQLite) → songs.json，也能查詢、統計 |
 | `songs.db` | SQLite 主資料庫（目前是 9 首範例） |
 | `build_songs.py` | 轉檔核心（songs_db.py 會用到；也可單獨把 CSV 直接轉成 JSON） |
-| `apps_script.gs` | 點歌後端，貼進 Google Apps Script |
 | `make_qr.py` | 產生 QR code |
 | `songs.csv` | 範例輸入檔 |
 
@@ -33,21 +32,15 @@
 2. Settings → Pages → Source 選 `main` branch / root
 3. 網址是 `https://你的帳號.github.io/repo名稱/`
 
-## 三、設定點歌後端
-1. 開一份 Google Sheets → 擴充功能 → Apps Script，貼上 `apps_script.gs`
-2. 專案設定 → 指令碼屬性 → 新增 `HOST_KEY`（你自己的主持人密碼）
-3. 部署 → 新增部署作業 → 網頁應用程式（執行身分：我；存取：所有人）
-4. 複製 `/exec` 結尾的網址，貼到 `index.html` 的 `CONFIG.API_URL`，重新上傳
-5. 點過的歌會記在該 Sheets 的 `Requests` 分頁
+## 三、客人怎麼用
+掃 QR code → 搜尋 → 按「點歌」加入「我的清單」（只存在客人自己的手機，重新整理也會保留）→ 照清單上的編號在點歌機輸入。
+清單裡可以逐首「移除」或「清空清單」。
 
-## 四、主持人模式
-手機開一次 `https://.../?host=你的密碼`，之後這支手機的排隊清單就會出現「唱完」「移除」按鈕。
-
-## 五、QR code
+## 四、QR code
 `pip install "qrcode[pil]"` 後執行
 `python3 make_qr.py https://你的帳號.github.io/repo名稱/`
 產生 `qr.png`，印出來或投影即可。
 
-## 六、顯示語言／媒體類型名稱
+## 五、顯示語言／媒體類型名稱
 `index.html` 裡的 `CONFIG.LANG_LABELS`、`CONFIG.MEDIA_LABELS` 填上代碼對照，例如
 `LANG_LABELS: { "1": "國語", "A": "英語" }`；沒填的會直接顯示代碼。
