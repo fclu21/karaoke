@@ -70,19 +70,22 @@
     display: grid; place-items: center; font-size: 13px; font-weight: 700; }
   .qrow:first-child .n { background: var(--ok); color: #003d24; }
   .qrow .info { flex: 1; min-width: 0; }
-  .qrow .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .qrow .a { color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qrow .t { display: flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+  .qrow .t .name { flex: 1; min-width: 0; word-break: break-all; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }  /* 歌名最多顯示兩行 */
+  .qrow .a { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .qrow .a .artist { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .qrow button { flex: none; border: 0; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .qrow .rm { background: transparent; color: var(--danger); }
-  .qrow .keyrow { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
+  .qrow .rm { background: transparent; color: var(--danger); padding: 2px 6px !important; }
+  .qrow .keyrow { flex: none; display: flex; align-items: center; gap: 4px; }
   .qrow .keyrow label { font-size: 12px; color: var(--muted); }
-  .qrow .keyin { width: 96px; font-size: 16px; padding: 6px 10px; border-radius: 8px; border: 2px solid transparent;
+  .qrow .keyin { width: 82px; font-size: 16px; padding: 6px 6px; border-radius: 8px; border: 2px solid transparent;
     background: var(--bg); color: var(--text); outline: none; }
   .qrow .keyin:focus { border-color: var(--accent); }
   .qrow .keyin::placeholder { color: #54476f; opacity: 1; }   /* 提示字顏色：更暗 */
   .song .a .keytag { background: transparent; border: 1px solid var(--accent); color: var(--accent); font-weight: 700; }
   .song .a .keytag:empty { display: none; }
-  .qrow .t .sid { color: var(--accent); font-weight: 800; margin-right: 6px; }
+  .qrow .t .sid { flex: none; color: var(--accent); font-weight: 800; }
   .actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
   .actions[hidden] { display: none; }
   .copyall { flex: 1; background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer; }
@@ -296,14 +299,14 @@ function renderQueue() {
   box.replaceChildren(...queue.map((it, i) => el("div", { class: "qrow" },
     el("div", { class: "n" }, String(i + 1)),
     el("div", { class: "info" },
-      el("div", { class: "t" }, el("span", { class: "sid" }, "#" + it.id), it.title),
+      el("div", { class: "t" }, el("span", { class: "sid" }, "#" + it.id), el("span", { class: "name" }, it.title),
       el("div", { class: "keyrow" },
         el("label", {}, "Key"),
-        el("input", { class: "keyin", type: "text", maxlength: "8", placeholder: "+1 / -2 / D", value: keys[it.id] || "",
+        el("input", { class: "keyin", type: "text", maxlength: "8", placeholder: "+1,-2,D", value: keys[it.id] || "",
           autocomplete: "off", autocapitalize: "off", spellcheck: "false",
-          oninput: e => { const v = e.target.value.trim(); if (v) keys[it.id] = v; else delete keys[it.id]; saveKeys(); refreshButtons(); } })),
-      el("div", { class: "a" }, it.artist || "—")),
-    el("button", { class: "rm", onclick: () => removeSong(it.id) }, "移除"))));
+          oninput: e => { const v = e.target.value.trim(); if (v) keys[it.id] = v; else delete keys[it.id]; saveKeys(); refreshButtons(); } }))),
+      el("div", { class: "a" }, el("span", { class: "artist" }, it.artist || "—"),
+        el("button", { class: "rm", onclick: () => removeSong(it.id) }, "移除"))))));
 }
 
 /* ---------- 事件 ---------- */
