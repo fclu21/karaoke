@@ -74,11 +74,12 @@
   .qrow .a { color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .qrow button { flex: none; border: 0; border-radius: 8px; padding: 7px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
   .qrow .rm { background: transparent; color: var(--danger); }
-  .qrow .keyrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .qrow .keyrow { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
   .qrow .keyrow label { font-size: 12px; color: var(--muted); }
   .qrow .keyin { width: 96px; font-size: 16px; padding: 6px 10px; border-radius: 8px; border: 2px solid transparent;
     background: var(--bg); color: var(--text); outline: none; }
   .qrow .keyin:focus { border-color: var(--accent); }
+  .qrow .keyin::placeholder { color: #54476f; opacity: 1; }   /* 提示字顏色：更暗 */
   .song .a .keytag { background: transparent; border: 1px solid var(--accent); color: var(--accent); font-weight: 700; }
   .song .a .keytag:empty { display: none; }
   .qrow .t .sid { color: var(--accent); font-weight: 800; margin-right: 6px; }
@@ -296,12 +297,12 @@ function renderQueue() {
     el("div", { class: "n" }, String(i + 1)),
     el("div", { class: "info" },
       el("div", { class: "t" }, el("span", { class: "sid" }, "#" + it.id), it.title),
-      el("div", { class: "a" }, it.artist || "—"),
       el("div", { class: "keyrow" },
         el("label", {}, "Key"),
         el("input", { class: "keyin", type: "text", maxlength: "8", placeholder: "+1 / -2 / D", value: keys[it.id] || "",
           autocomplete: "off", autocapitalize: "off", spellcheck: "false",
-          oninput: e => { const v = e.target.value.trim(); if (v) keys[it.id] = v; else delete keys[it.id]; saveKeys(); refreshButtons(); } }))),
+          oninput: e => { const v = e.target.value.trim(); if (v) keys[it.id] = v; else delete keys[it.id]; saveKeys(); refreshButtons(); } })),
+      el("div", { class: "a" }, it.artist || "—")),
     el("button", { class: "rm", onclick: () => removeSong(it.id) }, "移除"))));
 }
 
