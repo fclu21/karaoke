@@ -16,6 +16,8 @@
       --accent: #ff4fa3;
       --accent2: #7c5cff;
       --ok: #3ddc97;
+      --send-bg: #1b8f5a;
+      --send-bg-hover: #15774a;
       --danger: #ff6b6b;
       --radius: 14px;
     }
@@ -454,9 +456,13 @@
     }
 
     .qrow .send-one {
-      background: var(--ok);
-      color: #003d24;
+      background: var(--send-bg);
+      color: #ffffff;
       font-weight: 700;
+    }
+
+    .qrow .send-one:hover {
+      background: var(--send-bg-hover);
     }
 
     .qrow .send-one[disabled] {
@@ -535,14 +541,18 @@
     .sendall {
       flex: 1;
       min-width: 140px;
-      background: var(--ok);
-      color: #003d24;
+      background: var(--send-bg);
+      color: #ffffff;
       border: 0;
       border-radius: 12px;
       padding: 13px;
       font-size: 15px;
       font-weight: 800;
       cursor: pointer;
+    }
+
+    .sendall:hover:not([disabled]) {
+      background: var(--send-bg-hover);
     }
 
     .sendall[disabled] {
