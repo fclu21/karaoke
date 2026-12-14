@@ -1,16 +1,20 @@
 # ESP32-C3 Super Mini - subscribe EMQX, queue song IDs, and transmit IR digits + Enter.
-# MicroPython. GPIO4 -> IR TX (via driver transistor / resistor as wired)
+# MicroPython. GPIO4 -> IR TX (via driver transistor / resistor as wired), GPIO21 -> Status LED
 import json
 import random
+import ssl
 import time
 import network
-from machine import Pin
+from machine import Pin, PWM
 import esp32
+from umqtt.simple import MQTTClient
 
 import config
 
 INTER_SONG_DELAY_MS = 600  # 兩首之間間隔 (ms)
 POLL_INTERVAL_MS = 50      # 主迴圈輪詢間隔 (ms)
+LED_FAST_BLINK_MS = 120    # 未就緒時快閃半週期 (ms)
+MQTT_SOCK_TIMEOUT_SEC = 3.0
 
 # ====== 紅外線發射設定 ======
 IR_TX_PIN = 4
@@ -23,6 +27,12 @@ tx = esp32.RMT(
     idle_level=False,
     tx_carrier=(38000, 33, 1),
 )
+
+# ====== 狀態 LED 設定 (GPIO21, 50% 亮度) ======
+STATUS_LED_PIN = 21
+led_pwm = PWM(Pin(STATUS_LED_PIN, Pin.OUT), freq=1000)
+LED_DUTY_50 = 512   # 10-bit duty (0..1023) -> ~50% brightness
+LED_DUTY_OFF = 0
 
 ADDR = 0x7A05
 KEYS = {
@@ -41,6 +51,41 @@ KEYS = {
 
 song_queue = []
 mqtt_client = None
+wifi_ready = False
+mqtt_ready = False
+_last_blink_ms = time.ticks_ms()
+_led_fast_on = False
+
+
+def set_led_ready(ready):
+    """已就緒維持 50% 亮度；未就緒則由 update_status_led() 快速閃爍。"""
+    global _led_fast_on
+    if ready:
+        _led_fast_on = False
+        led_pwm.duty(LED_DUTY_50)
+
+
+def update_status_led():
+    """在主迴圈與等待迴圈呼叫：未就緒時快速閃爍 GPIO21，已就緒時保持 50% 亮度。"""
+    global _last_blink_ms, _led_fast_on
+    if wifi_ready and mqtt_ready:
+        set_led_ready(True)
+        return
+
+    now = time.ticks_ms()
+    if time.ticks_diff(now, _last_blink_ms) >= LED_FAST_BLINK_MS:
+        _last_blink_ms = now
+        _led_fast_on = not _led_fast_on
+        led_pwm.duty(LED_DUTY_50 if _led_fast_on else LED_DUTY_OFF)
+
+
+def sleep_ms_with_led(ms):
+    """等待期間仍持續更新 LED 快閃狀態。"""
+    end = time.ticks_add(time.ticks_ms(), ms)
+    while time.ticks_diff(end, time.ticks_ms()) > 0:
+        update_status_led()
+        chunk = time.ticks_diff(end, time.ticks_ms())
+        time.sleep_ms(20 if chunk > 20 else chunk)
 
 
 def send_pulses(pulses):
@@ -71,6 +116,7 @@ def type_digits(digits):
     for key in digits + "E":
         print("press", "Enter" if key == "E" else key)
         press(key)
+        update_status_led()
         time.sleep_ms(300)
 
 
@@ -108,7 +154,8 @@ def on_mqtt_msg(topic, msg):
 
 
 def publish_status(state, song_id=""):
-    if not mqtt_client:
+    global mqtt_ready
+    if not mqtt_client or not mqtt_ready:
         return
     try:
         payload = json.dumps({
@@ -119,8 +166,12 @@ def publish_status(state, song_id=""):
         mqtt_client.publish(config.MQTT_STATUS_TOPIC, payload.encode("utf-8"), qos=0)
     except Exception as e:
         print("Status publish failed:", e)
+        mqtt_ready = False
+        update_status_led()
+
 
 def connect_wifi():
+    global wifi_ready
     TIMEOUT_SEC = 15
     SSID = config.WIFI_SSID
     PASSWORD = config.WIFI_PASSWORD
@@ -128,7 +179,12 @@ def connect_wifi():
     wlan.active(True)
 
     if wlan.isconnected():
+        wifi_ready = True
+        update_status_led()
         return wlan
+
+    wifi_ready = False
+    update_status_led()
 
     print("Scanning for Wi-Fi networks...")
     networks = wlan.scan()
@@ -143,15 +199,18 @@ def connect_wifi():
         wlan.connect(SSID, PASSWORD)
         start = time.time()
         while not wlan.isconnected():
+            update_status_led()
             if time.time() - start > TIMEOUT_SEC:
                 print("\nConnection timed out! Retrying...")
                 print(f"Status code: {wlan.status()}")
                 wlan.disconnect()
-                time.sleep(1)
+                sleep_ms_with_led(1000)
                 break
             print(".", end="")
-            time.sleep(0.5)
+            time.sleep_ms(100)
 
+    wifi_ready = True
+    update_status_led()
     print("\n\nConnected successfully!")
     ip, subnet, gateway, dns = wlan.ifconfig()
     print(f"IP Address : {ip}")
@@ -161,50 +220,72 @@ def connect_wifi():
     print(f"Signal RSSI: {wlan.status('rssi')} dBm")
     return wlan
 
-import ssl
-from umqtt.simple import MQTTClient
 
 def connect_mqtt():
-    global mqtt_client
+    global mqtt_client, mqtt_ready
+    mqtt_ready = False
+    update_status_led()
 
     print("Creating SSL context...")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    context.verify_mode = ssl.CERT_NONE          # 先關閉驗證，確認能連上
+    context.verify_mode = ssl.CERT_NONE
 
     print("Connecting to", config.MQTT_HOST, "port", config.MQTT_PORT)
 
     client = MQTTClient(
         client_id=config.MQTT_CLIENT_ID,
         server=config.MQTT_HOST,
-        port=config.MQTT_PORT,                   # 必須是 8883
+        port=config.MQTT_PORT,
         user=config.MQTT_USER or None,
         password=config.MQTT_PASSWORD or None,
         keepalive=60,
-        ssl=context,                             # 傳入 SSLContext 物件
+        ssl=context,
     )
 
     client.set_callback(on_mqtt_msg)
     client.connect()
+    if client.sock:
+        client.sock.settimeout(MQTT_SOCK_TIMEOUT_SEC)
     print("MQTT + TLS connected successfully!")
 
     client.subscribe(config.MQTT_CMD_TOPIC, qos=0)
     mqtt_client = client
+    mqtt_ready = True
+    update_status_led()
     print("Subscribed to", config.MQTT_CMD_TOPIC)
     publish_status("online")
     return client
 
 
 def main():
-    global mqtt_client
+    global mqtt_client, wifi_ready, mqtt_ready
+    update_status_led()
     connect_wifi()
-    connect_mqtt()
+    try:
+        connect_mqtt()
+    except OSError as e:
+        print("Initial MQTT connect failed:", e)
+        mqtt_ready = False
+        mqtt_client = None
+        update_status_led()
 
     while True:
         try:
-            connect_wifi()
-            if mqtt_client is None:
+            update_status_led()
+            wlan = connect_wifi()
+            if not wlan.isconnected():
+                wifi_ready = False
+                mqtt_ready = False
+                update_status_led()
+                sleep_ms_with_led(1000)
+                continue
+
+            if mqtt_client is None or not mqtt_ready:
                 connect_mqtt()
+
             mqtt_client.check_msg()
+            mqtt_ready = True
+            update_status_led()
 
             if song_queue:
                 current_song = song_queue.pop(0)
@@ -212,19 +293,21 @@ def main():
                 publish_status("transmitting", current_song)
                 type_digits(current_song)
                 publish_status("idle", current_song)
-                time.sleep_ms(INTER_SONG_DELAY_MS)
+                sleep_ms_with_led(INTER_SONG_DELAY_MS)
             else:
-                time.sleep_ms(POLL_INTERVAL_MS)
+                sleep_ms_with_led(POLL_INTERVAL_MS)
 
         except OSError as e:
-            print("Network/MQTT error:", e, "- reconnecting...")
+            print("Network/MQTT error or blocked:", e, "- reconnecting...")
+            mqtt_ready = False
+            update_status_led()
             try:
                 if mqtt_client:
                     mqtt_client.disconnect()
             except Exception:
                 pass
             mqtt_client = None
-            time.sleep_ms(1500)
+            sleep_ms_with_led(1500)
 
 
 if __name__ == "__main__":
