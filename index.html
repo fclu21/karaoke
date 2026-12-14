@@ -317,7 +317,7 @@
     .sheet h2 .title-left {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
       flex-wrap: wrap;
     }
@@ -346,7 +346,7 @@
       color: var(--text);
       border: 1px solid rgba(255, 255, 255, .14);
       border-radius: 999px;
-      padding: 5px 11px;
+      padding: 5px 10px;
       font-size: 12px !important;
       font-weight: 600;
       cursor: pointer;
@@ -624,7 +624,8 @@
       <span class="title-left">
         我的點歌清單
         <span id="mqttBadge" class="mqtt-badge">連線中</span>
-        <button type="button" class="sort-btn" id="sortQueueByLen">字數排序：短→長</button>
+        <button type="button" class="sort-btn" id="sortQueueByLen">字數：短→長</button>
+        <button type="button" class="sort-btn" id="sortQueueByArtist">歌手：A→Z</button>
       </span>
       <button data-close>✕</button>
     </h2>
@@ -666,7 +667,8 @@
     let filtered = [];
     let shown = 0;
     let langFilter = "";
-    let queueSortAsc = true; // true: 字數由短到長, false: 字數由長到短
+    let queueSortAsc = true;       // true: 字數由短到長, false: 字數由長到短
+    let queueArtistSortAsc = true; // true: 歌手正序, false: 歌手倒序
     let queue = [];
     try { queue = JSON.parse(localStorage.getItem("myList") || "[]"); } catch (e) { queue = []; }
     const saveList = () => { try { localStorage.setItem("myList", JSON.stringify(queue)); } catch (e) { } };
@@ -918,10 +920,32 @@
       toast(queueSortAsc ? "已依歌名字數（長→短）排序" : "已依歌名字數（短→長）排序");
     }
 
+    function sortQueueByArtist() {
+      if (!queue.length) return;
+      queue.sort((a, b) => {
+        const aName = (a.artist || "").trim();
+        const bName = (b.artist || "").trim();
+        if (!aName && bName) return 1;
+        if (aName && !bName) return -1;
+        const cmp = aName.localeCompare(bName, "zh-Hant", { numeric: true, sensitivity: "base" });
+        const diff = cmp !== 0 ? cmp : (titleLen(a.title) - titleLen(b.title));
+        return queueArtistSortAsc ? diff : -diff;
+      });
+      queueArtistSortAsc = !queueArtistSortAsc;
+      saveList();
+      updateList();
+      toast(queueArtistSortAsc ? "已依歌手（倒序）排序" : "已依歌手（正序）排序");
+    }
+
     function updateSortBtnLabel() {
-      const btn = $("sortQueueByLen");
-      if (!btn) return;
-      btn.textContent = queueSortAsc ? "字數排序：短→長" : "字數排序：長→短";
+      const btnLen = $("sortQueueByLen");
+      if (btnLen) {
+        btnLen.textContent = queueSortAsc ? "字數：短→長" : "字數：長→短";
+      }
+      const btnArtist = $("sortQueueByArtist");
+      if (btnArtist) {
+        btnArtist.textContent = queueArtistSortAsc ? "歌手：正序" : "歌手：倒序";
+      }
     }
 
     function updateList() {
@@ -966,6 +990,7 @@
     $("more").addEventListener("click", renderMore);
     $("openQueue").addEventListener("click", () => { updateSortBtnLabel(); renderQueue(); openSheet("queueSheet"); });
     $("sortQueueByLen").addEventListener("click", sortQueueByTitleLength);
+    $("sortQueueByArtist").addEventListener("click", sortQueueByArtist);
     $("sendAll").addEventListener("click", sendAllSongs);
 
     async function copyList() {
