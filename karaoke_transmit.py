@@ -1,7 +1,6 @@
 # ESP32-C3 Super Mini - subscribe EMQX, queue song IDs, and transmit IR digits + Enter.
 # MicroPython. GPIO4 -> IR TX (via driver transistor / resistor as wired)
 import json
-import random
 import ssl
 import time
 import network
@@ -13,7 +12,15 @@ import config
 
 INTER_SONG_DELAY_MS = 600  # 兩首之間間隔 (ms)
 POLL_INTERVAL_MS = 50      # 主迴圈輪詢間隔 (ms)
-MQTT_SOCK_TIMEOUT_SEC = 3.0
+
+# ====== 按鍵速度 (收不穩就調大) ======
+KEY_GAP_MS = 80           # 每個按鍵發射完後的間隔 (ms)
+
+# ====== 連線穩定性 ======
+WIFI_TXPOWER_DBM = 8.5     # C3 Super Mini 降功率通常較穩
+WIFI_TIMEOUT_SEC = 15
+MQTT_KEEPALIVE_SEC = 60
+MQTT_PING_MS = 20000       # 定期 ping,避免被 broker 踢線
 
 # ====== 紅外線發射設定 ======
 IR_TX_PIN = 4
@@ -64,18 +71,14 @@ def send_nec(address, command):
 
 
 def press(key):
-    send_nec(ADDR, KEYS[key])
-    time.sleep_ms(40)
-    for _ in range(random.randint(0, 1)):  # finger held a bit longer
-        send_pulses([9000, 2250, 560])  # NEC repeat frame
-        time.sleep_ms(96)
+    send_nec(ADDR, KEYS[key])  # 只送一次完整 frame,不送 repeat
+    time.sleep_ms(KEY_GAP_MS)
 
 
 def type_digits(digits):
     for key in digits + "E":
         print("press", "Enter" if key == "E" else key)
         press(key)
-        time.sleep_ms(250)
 
 
 def extract_digits(raw_bytes):
@@ -127,51 +130,67 @@ def publish_status(state, song_id=""):
         mqtt_ready = False
 
 
-def connect_wifi():
-    TIMEOUT_SEC = 15
-    SSID = config.WIFI_SSID
-    PASSWORD = config.WIFI_PASSWORD
+def setup_wlan():
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
+    # 不同韌體版本支援的參數不同,逐一嘗試
+    try:
+        wlan.config(txpower=WIFI_TXPOWER_DBM)
+    except Exception as e:
+        print("txpower not set:", e)
+    try:
+        wlan.config(pm=network.WLAN.PM_NONE)  # 關閉 Wi-Fi 省電模式
+    except Exception as e:
+        print("power save not disabled:", e)
+    return wlan
 
+
+def connect_wifi():
+    """已連線就直接返回;斷線則重試到成功為止。"""
+    wlan = network.WLAN(network.STA_IF)
     if wlan.isconnected():
         return wlan
 
-    print("Scanning for Wi-Fi networks...")
-    networks = wlan.scan()
-    found_ssids = [net[0].decode("utf-8") for net in networks if net[0]]
-    print(f"Found {len(found_ssids)} networks: {found_ssids}")
-
-    if SSID not in found_ssids:
-        print(f"Warning: '{SSID}' not seen in scan (check 2.4GHz or signal range).")
-
+    drop_mqtt()  # Wi-Fi 斷過,舊的 MQTT socket 一定要丟掉
+    delay = 1
     while not wlan.isconnected():
-        print(f"\nConnecting to '{SSID}'...")
-        wlan.connect(SSID, PASSWORD)
-        start = time.time()
-        while not wlan.isconnected():
-            if time.time() - start > TIMEOUT_SEC:
-                print("\nConnection timed out! Retrying...")
-                print(f"Status code: {wlan.status()}")
-                wlan.disconnect()
-                time.sleep(1)
-                break
-            print(".", end="")
-            time.sleep(0.5)
+        print("Connecting to", config.WIFI_SSID)
+        try:
+            wlan.active(False)  # 重啟介面,清掉卡住的狀態
+            time.sleep_ms(500)
+            wlan = setup_wlan()
+            wlan.connect(config.WIFI_SSID, config.WIFI_PASSWORD)
+            start = time.ticks_ms()
+            while not wlan.isconnected():
+                if time.ticks_diff(time.ticks_ms(), start) > WIFI_TIMEOUT_SEC * 1000:
+                    break
+                time.sleep_ms(200)
+        except OSError as e:
+            print("Wi-Fi error:", e)
 
-    print("\n\nConnected successfully!")
-    ip, subnet, gateway, dns = wlan.ifconfig()
-    print(f"IP Address : {ip}")
-    print(f"Subnet Mask: {subnet}")
-    print(f"Gateway    : {gateway}")
-    print(f"DNS        : {dns}")
-    print(f"Signal RSSI: {wlan.status('rssi')} dBm")
+        if not wlan.isconnected():
+            print("Wi-Fi failed, status:", wlan.status(), "- retry in", delay, "s")
+            time.sleep(delay)
+            delay = min(delay * 2, 30)
+
+    print("Wi-Fi connected:", wlan.ifconfig()[0], "RSSI:", wlan.status("rssi"), "dBm")
     return wlan
+
+
+def drop_mqtt():
+    global mqtt_client, mqtt_ready
+    mqtt_ready = False
+    if mqtt_client:
+        try:
+            mqtt_client.sock.close()  # 直接關閉,不在死掉的連線上送資料
+        except Exception:
+            pass
+    mqtt_client = None
 
 
 def connect_mqtt():
     global mqtt_client, mqtt_ready
-    mqtt_ready = False
+    drop_mqtt()
 
     print("Creating SSL context...")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -185,7 +204,7 @@ def connect_mqtt():
         port=config.MQTT_PORT,
         user=config.MQTT_USER or None,
         password=config.MQTT_PASSWORD or None,
-        keepalive=60,
+        keepalive=MQTT_KEEPALIVE_SEC,
         ssl=context,
     )
 
@@ -200,29 +219,25 @@ def connect_mqtt():
     publish_status("online")
     return client
 
+
 def main():
-    global mqtt_client, mqtt_ready
-    connect_wifi()
-    try:
-        connect_mqtt()
-    except OSError as e:
-        print("Initial MQTT connect failed:", e)
-        mqtt_ready = False
-        mqtt_client = None
+    global mqtt_ready
+    setup_wlan()
+    last_ping = time.ticks_ms()
 
     while True:
         try:
-            wlan = connect_wifi()
-            if not wlan.isconnected():
-                mqtt_ready = False
-                time.sleep_ms(1000)
-                continue
+            connect_wifi()
 
             if mqtt_client is None or not mqtt_ready:
                 connect_mqtt()
+                last_ping = time.ticks_ms()
 
             mqtt_client.check_msg()
-            mqtt_ready = True
+
+            if time.ticks_diff(time.ticks_ms(), last_ping) > MQTT_PING_MS:
+                mqtt_client.ping()
+                last_ping = time.ticks_ms()
 
             if song_queue:
                 current_song = song_queue.pop(0)
@@ -234,15 +249,9 @@ def main():
             else:
                 time.sleep_ms(POLL_INTERVAL_MS)
 
-        except OSError as e:
-            print("Network/MQTT error or blocked:", e, "- reconnecting...")
-            mqtt_ready = False
-            try:
-                if mqtt_client:
-                    mqtt_client.disconnect()
-            except Exception:
-                pass
-            mqtt_client = None
+        except Exception as e:  # 包含 MQTTException 等,避免程式直接停掉
+            print("Network/MQTT error:", repr(e), "- reconnecting...")
+            drop_mqtt()
             time.sleep_ms(1500)
 
 
