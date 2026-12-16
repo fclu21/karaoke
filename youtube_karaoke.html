@@ -110,7 +110,6 @@
       align-items: center;
     }
 
-
     .qbtn b {
       background: #fff;
       color: var(--accent2);
@@ -336,7 +335,6 @@
       line-height: 1.8;
     }
 
-    /* 彈出面板 */
     .sheet-bg {
       position: fixed;
       inset: 0;
@@ -509,7 +507,7 @@
     }
 
     .qrow .keyin {
-      width: 74px;
+      width: 78px;
       font-size: 15px;
       padding: 5px 6px;
       border-radius: 8px;
@@ -557,7 +555,6 @@
       cursor: pointer;
     }
 
-    /* 上傳與新增區塊 */
     .card-box {
       background: var(--panel2);
       border-radius: 12px;
@@ -684,6 +681,22 @@
       background: var(--danger);
       color: #fff;
     }
+
+    .edit-btn {
+      background: var(--panel2);
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 10px;
+      padding: 9px 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .edit-btn:hover {
+      color: var(--text);
+      border-color: var(--accent2);
+    }
   </style>
 </head>
 
@@ -697,12 +710,12 @@
       <div class="top-actions">
         <a class="qbtn switch-btn" href="index.html">🎤 機台點歌</a>
         <button type="button" class="qbtn upload-btn" id="openUpload" onclick="openUploadSheet()">📂 匯入 / 新增</button>
-        <button class="qbtn" id="openQueue">待唱<b id="qcount">0</b></button>
+        <button type="button" class="qbtn" id="openQueue" onclick="openQueueSheet()">待唱<b id="qcount">0</b></button>
       </div>
     </div>
     <div class="search">
       <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
-        spellcheck="false" placeholder="搜尋歌名、歌手">
+        spellcheck="false" placeholder="搜尋歌名、歌手、Key">
       <button id="clear" aria-label="清除">✕</button>
     </div>
     <div class="hint" id="hint">點選「▶ 播放」在手機開啟 YouTube 後，直接按右上角 <b>投放 (Cast)</b> 送到電視</div>
@@ -715,9 +728,8 @@
     <button class="more" id="more" hidden>顯示更多</button>
   </main>
 
-  <div class="sheet-bg" id="bg"></div>
+  <div class="sheet-bg" id="bg" onclick="closeSheets(false)"></div>
 
-  <!-- 待唱清單面板 -->
   <div class="sheet" id="queueSheet">
     <h2>
       <span class="title-left">
@@ -725,27 +737,26 @@
         <button type="button" class="sort-btn" id="sortQueueByLen">曲目排序 ↑</button>
         <button type="button" class="sort-btn" id="sortQueueByArtist">歌手排序 ↑</button>
       </span>
-      <button data-close>✕</button>
+      <button type="button" data-close onclick="closeSheets(false)">✕</button>
     </h2>
     <div id="queueList"></div>
     <div class="actions" id="actions" hidden>
-      <button class="copyall" id="copyAll">📋 複製清單</button>
-      <button class="clearall" id="clearAll">清空待唱</button>
+      <button type="button" class="copyall" id="copyAll">📋 複製清單</button>
+      <button type="button" class="clearall" id="clearAll">清空待唱</button>
     </div>
   </div>
 
-  <!-- 匯入檔案與單首新增面板 -->
   <div class="sheet" id="uploadSheet">
     <h2>
       <span class="title-left">匯入 / 管理 YouTube 歌單</span>
-      <button data-close>✕</button>
+      <button type="button" data-close onclick="closeSheets(false)">✕</button>
     </h2>
 
     <div class="card-box">
       <h3>1. 從檔案批量匯入（CSV / TSV / TXT / JSON）</h3>
       <p>
-        支援欄位：<b>歌名 (title)</b>、<b>歌手 (artist)</b>、<b>YouTube 連結或 ID (url)</b>。<br>
-        CSV/TSV 範例：<code>朋友別哭,呂方,https://www.youtube.com/watch?v=xxxx</code>（有無標題列皆可自動辨識）
+        支援欄位：<b>歌名 (title)</b>、<b>歌手 (artist)</b>、<b>YouTube 連結或 ID (url)</b>、<b>Key (key)</b>。<br>
+        支援波浪號格式：<code>至少還有你~林憶蓮~男A調~伴奏~導唱丙 https://www.youtube.com/watch?v=vYOfb3lScas</code>（取前 3 欄為歌名、歌手、Key）
       </p>
       <label class="file-drop" for="songFileInput">
         📁 選擇歌單檔案上傳（.csv / .txt / .tsv / .json）
@@ -761,9 +772,10 @@
     <div class="card-box">
       <h3>2. 單首快速新增</h3>
       <div class="form-grid">
-        <input id="addTitle" type="text" placeholder="歌名（必填）">
+        <input id="addTitle" type="text" placeholder="歌名（必填，亦可貼入 歌名~歌手~Key...）">
         <input id="addArtist" type="text" placeholder="歌手（選填）">
         <input id="addUrl" type="text" placeholder="YouTube 網址或 11 碼 Video ID（必填）">
+        <input id="addKey" type="text" placeholder="Key（選填，例如：男A調、-2、女C調）">
       </div>
       <div class="btn-row">
         <button type="button" class="primary-btn" id="addSingleBtn">＋ 加入歌庫</button>
@@ -772,12 +784,35 @@
     </div>
   </div>
 
+
+  <div class="sheet" id="editSheet">
+    <h2>
+      <span class="title-left">編輯歌曲資料</span>
+      <button type="button" data-close onclick="closeSheets(false)">✕</button>
+    </h2>
+    <div class="card-box">
+      <div class="form-grid">
+        <label style="font-size:12px;color:var(--muted);">歌名（支援波浪號格式自動拆解）</label>
+        <input id="editTitle" type="text" placeholder="歌名">
+        <label style="font-size:12px;color:var(--muted);">歌手</label>
+        <input id="editArtist" type="text" placeholder="歌手">
+        <label style="font-size:12px;color:var(--muted);">YouTube 網址或 11 碼 Video ID</label>
+        <input id="editUrl" type="text" placeholder="YouTube 網址或 Video ID">
+        <label style="font-size:12px;color:var(--muted);">Key</label>
+        <input id="editKey" type="text" placeholder="例如：男A調、-2、女C調">
+      </div>
+      <div class="btn-row">
+        <button type="button" class="primary-btn" id="saveEditBtn">儲存修改</button>
+        <button type="button" class="danger-btn" id="deleteSingleSongBtn">刪除此首歌曲</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
-    /* ====== 設定 ====== */
     const CONFIG = {
-      DEFAULT_SONGS_URL: "yt_songs.json", // 若同目錄有放預設 JSON 檔會自動載入（可選）
+      DEFAULT_SONGS_URL: "yt_songs.json",
       PAGE_SIZE: 50,
       STORAGE_DB_KEY: "yt_extra_songs_v1",
       STORAGE_QUEUE_KEY: "yt_extra_queue_v1",
@@ -801,7 +836,6 @@
     try { keys = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS_KEY) || "{}"); } catch (e) { keys = {}; }
     const keyText = id => keys[id] ? "Key " + keys[id] : "";
 
-    /* ---------- 工具函式 ---------- */
     function el(tag, props = {}, ...kids) {
       const n = document.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
@@ -845,6 +879,18 @@
       return null;
     }
 
+    function parseTildeMetadata(str) {
+      // 例如: 至少還有你~林憶蓮~男A調~伴奏~導唱丙 -> { title: "至少還有你", artist: "林憶蓮", key: "男A調" }
+      const raw = String(str || "").trim();
+      if (!raw.includes("~")) return null;
+      const segs = raw.split("~").map(s => s.trim());
+      return {
+        title: segs[0] || "",
+        artist: segs[1] || "",
+        key: segs[2] || "",
+      };
+    }
+
     function buildWatchUrl(song) {
       if (song.url && /^https?:\/\//i.test(song.url)) {
         return song.url;
@@ -855,33 +901,54 @@
     function playOnYouTube(song) {
       const watchUrl = buildWatchUrl(song);
       toast(`開啟 YouTube：${song.title}`);
-      // 直接在手機開啟 YouTube 連結（Android / iOS 通常會自動喚起 YouTube App）
       window.location.href = watchUrl;
     }
 
-    function normalizeSongRecord(raw, idx) {
-      const title = String(raw.title || raw.name || raw.song || "").trim();
-      const artist = String(raw.artist || raw.singer || "").trim();
-      const rawUrl = String(raw.url || raw.link || raw.vid || raw.id || "").trim();
+    function normalizeSongRecord(raw) {
+      let title = String(raw.title || raw.name || raw.song || "").trim();
+      let artist = String(raw.artist || raw.singer || "").trim();
+      let rawUrl = String(raw.url || raw.link || raw.vid || raw.id || "").trim();
+      let keyVal = String(raw.key || raw.tonality || raw.tuning || "").trim();
+
+      if (title.includes("~")) {
+        const meta = parseTildeMetadata(title);
+        if (meta) {
+          title = meta.title;
+          if (!artist && meta.artist) artist = meta.artist;
+          if (!keyVal && meta.key) keyVal = meta.key;
+        }
+      }
+
       const vid = extractVideoId(rawUrl);
       if (!title || !vid) return null;
       const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://www.youtube.com/watch?v=${vid}`;
       const id = vid;
+      if (keyVal) {
+        keys[id] = keyVal;
+      }
+      const effectiveKey = keyVal || keys[id] || "";
       return {
         id,
         vid,
         title,
         artist,
         url,
+        key: effectiveKey,
         tlen: titleLen(title),
-        hay: norm(`${title} ${artist} ${vid}`),
+        hay: norm(`${title} ${artist} ${vid} ${effectiveKey}`),
         tl: norm(title),
         al: norm(artist),
       };
     }
 
     function saveDb() {
-      const plain = songs.map(s => ({ title: s.title, artist: s.artist, url: s.url, vid: s.vid }));
+      const plain = songs.map(s => ({
+        title: s.title,
+        artist: s.artist,
+        url: s.url,
+        vid: s.vid,
+        key: keys[s.id] || s.key || ""
+      }));
       try {
         localStorage.setItem(CONFIG.STORAGE_DB_KEY, JSON.stringify(plain));
       } catch (e) {
@@ -897,7 +964,6 @@
       try { localStorage.setItem(CONFIG.STORAGE_KEYS_KEY, JSON.stringify(keys)); } catch (e) { }
     }
 
-    /* ---------- 檔案解析（支援 CSV / TSV / TXT / JSON） ---------- */
     function splitDelimitedLine(line, delimiter) {
       const res = [];
       let cur = "";
@@ -922,33 +988,78 @@
       return res;
     }
 
+    function parseSpaceOrTildeLine(line) {
+      // 支援:
+      // 至少還有你~林憶蓮~男A調~伴奏~導唱丙 https://www.youtube.com/watch?v=vYOfb3lScas
+      // 或 至少還有你 林憶蓮 https://www.youtube.com/watch?v=vYOfb3lScas 男A調
+      const urlMatch = line.match(/(https?:\/\/\S+|youtu\.be\/\S+|[a-zA-Z0-9_-]{11})(?:\s|$)/i);
+      if (!urlMatch) return null;
+      const url = urlMatch[1].trim();
+      const idx = urlMatch.index;
+      const left = line.slice(0, idx).trim();
+      const right = line.slice(idx + urlMatch[1].length).trim();
+
+      if (left.includes("~")) {
+        const meta = parseTildeMetadata(left);
+        return {
+          title: meta.title,
+          artist: meta.artist,
+          url,
+          key: meta.key || right,
+        };
+      }
+
+      const leftParts = left.split(/\s+/).filter(Boolean);
+      let title = "";
+      let artist = "";
+      if (leftParts.length >= 2) {
+        artist = leftParts.pop();
+        title = leftParts.join(" ");
+      } else if (leftParts.length === 1) {
+        title = leftParts[0];
+      }
+      return { title, artist, url, key: right };
+    }
+
     function parseUploadedText(text, fileName) {
       const cleanText = text.replace(/^\uFEFF/, "").trim();
       if (!cleanText) return [];
 
-      // 1. JSON 格式
       if (cleanText.startsWith("[") || cleanText.startsWith("{") || fileName.toLowerCase().endsWith(".json")) {
         const parsed = JSON.parse(cleanText);
         const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.songs) ? parsed.songs : []);
-        return arr.map((item, i) => normalizeSongRecord(item, i)).filter(Boolean);
+        const out = arr.map(item => normalizeSongRecord(item)).filter(Boolean);
+        saveKeys();
+        return out;
       }
 
-      // 2. CSV / TSV / TXT 格式
-      const lines = cleanText.split(/
-        ?
-/).map(l => l.trim()).filter(Boolean);
+      const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (!lines.length) return [];
 
       const firstLine = lines[0];
       let delimiter = ",";
-      if (firstLine.includes("	")) delimiter = "	";
-      else if (firstLine.includes("|") && !firstLine.includes(",")) delimiter = "|";
+      let useLineParser = false;
+      if (firstLine.includes("\t")) delimiter = "\t";
+      else if (firstLine.includes(",")) delimiter = ",";
+      else if (firstLine.includes("|")) delimiter = "|";
+      else if (firstLine.includes("~") || /https?:\/\/|youtu\.be\//i.test(firstLine)) useLineParser = true;
+
+      if (useLineParser) {
+        const out = [];
+        for (const l of lines) {
+          const parsedRow = parseSpaceOrTildeLine(l);
+          if (!parsedRow) continue;
+          const rec = normalizeSongRecord(parsedRow);
+          if (rec) out.push(rec);
+        }
+        saveKeys();
+        return out;
+      }
 
       const rows = lines.map(l => splitDelimitedLine(l, delimiter));
       let startIdx = 0;
-      let colMap = { title: 0, artist: 1, url: 2 };
+      const colMap = { title: 0, artist: 1, url: 2, key: 3 };
 
-      // 檢查是否有標題列
       const headerLower = rows[0].map(c => c.toLowerCase());
       const hasUrlHeader = headerLower.some(h => ["url", "link", "youtube", "網址", "連結", "vid", "id"].includes(h));
       const hasTitleHeader = headerLower.some(h => ["title", "song", "name", "歌名", "曲名", "歌曲"].includes(h));
@@ -959,6 +1070,7 @@
           if (["title", "song", "name", "歌名", "曲名", "歌曲"].includes(h)) colMap.title = idx;
           else if (["artist", "singer", "歌手", "演唱者", "藝人"].includes(h)) colMap.artist = idx;
           else if (["url", "link", "youtube", "網址", "連結", "vid", "id"].includes(h)) colMap.url = idx;
+          else if (["key", "調", "調性", "升降key", "音調"].includes(h)) colMap.key = idx;
         });
       }
 
@@ -966,20 +1078,21 @@
       for (let i = startIdx; i < rows.length; i++) {
         const r = rows[i];
         if (!r.length) continue;
-
-        // 若只有 2 欄（例如：歌名, YouTube連結），自動容錯處理
         let title = r[colMap.title] || "";
         let artist = r[colMap.artist] || "";
         let url = r[colMap.url] || "";
-
+        let key = r[colMap.key] || "";
+        if (!key && r.length > 3) {
+          key = r[r.length - 1] || "";
+        }
         if (!url && artist && extractVideoId(artist)) {
           url = artist;
           artist = "";
         }
-
-        const rec = normalizeSongRecord({ title, artist, url }, i);
+        const rec = normalizeSongRecord({ title, artist, url, key });
         if (rec) out.push(rec);
       }
+      saveKeys();
       return out;
     }
 
@@ -1002,7 +1115,6 @@
       return { added, updated };
     }
 
-    /* ---------- 載入與渲染 ---------- */
     async function initSongs() {
       let localList = [];
       try {
@@ -1012,19 +1124,22 @@
       }
 
       if (Array.isArray(localList) && localList.length) {
-        songs = localList.map((r, i) => normalizeSongRecord(r, i)).filter(Boolean);
+        songs = localList.map(r => normalizeSongRecord(r)).filter(Boolean);
+        saveKeys();
         refreshAllViews();
         return;
       }
 
-      // 若本機尚無資料，嘗試讀取同目錄下的預設 yt_songs.json（若無檔案則靜默忽略）
       try {
         const res = await fetch(CONFIG.DEFAULT_SONGS_URL, { cache: "no-cache" });
         if (res.ok) {
           const data = await res.json();
           const arr = Array.isArray(data) ? data : (Array.isArray(data.songs) ? data.songs : []);
-          songs = arr.map((r, i) => normalizeSongRecord(r, i)).filter(Boolean);
-          if (songs.length) saveDb();
+          songs = arr.map(r => normalizeSongRecord(r)).filter(Boolean);
+          if (songs.length) {
+            saveKeys();
+            saveDb();
+          }
         }
       } catch (_) { }
 
@@ -1073,15 +1188,18 @@
 
       const out = [];
       for (const s of songs) {
+        const curKey = keys[s.id] || s.key || "";
+        const hay = norm(`${s.title} ${s.artist} ${s.vid} ${curKey}`);
         if (artistFilter && s.artist !== artistFilter) continue;
         let score = 0;
         let ok = true;
         for (const t of tokens) {
-          if (!s.hay.includes(t)) { ok = false; break; }
+          if (!hay.includes(t)) { ok = false; break; }
           if (s.tl === t || s.al === t) score += 60;
           else if (s.tl.startsWith(t)) score += 30;
           else if (s.tl.includes(t)) score += 20;
           else if (s.al.includes(t)) score += 15;
+          else if (norm(curKey).includes(t)) score += 12;
         }
         if (ok) {
           s._score = score;
@@ -1142,6 +1260,9 @@
         if (isQueued(s.id)) addBtn.disabled = true;
         addBtn.addEventListener("click", () => addSongToQueue(s));
 
+        const editBtn = el("button", { class: "edit-btn", title: "編輯歌曲" }, "✎");
+        editBtn.addEventListener("click", () => openEditSheet(s));
+
         frag.append(
           el("div", { class: "song" },
             el("div", { class: "info" },
@@ -1151,7 +1272,7 @@
               ),
               line2
             ),
-            el("div", { class: "song-btns" }, playBtn, addBtn)
+            el("div", { class: "song-btns" }, playBtn, addBtn, editBtn)
           )
         );
       }
@@ -1173,11 +1294,14 @@
       });
     }
 
-    /* ---------- 面板與待唱清單 ---------- */
-
     function openUploadSheet() {
-      updateSortBtnLabel();
       openSheet("uploadSheet");
+    }
+
+    function openQueueSheet() {
+      updateSortBtnLabel();
+      renderQueue();
+      openSheet("queueSheet");
     }
 
     function openSheet(id) {
@@ -1214,7 +1338,7 @@
 
     function addSongToQueue(s) {
       if (isQueued(s.id)) return;
-      queue.push({ id: s.id, vid: s.vid, title: s.title, artist: s.artist, url: s.url });
+      queue.push({ id: s.id, vid: s.vid, title: s.title, artist: s.artist, url: s.url, key: keys[s.id] || s.key || "" });
       saveQueue();
       updateQueueBadge();
       refreshCardButtons();
@@ -1285,9 +1409,9 @@
                 el("input", {
                   class: "keyin",
                   type: "text",
-                  maxlength: "8",
-                  placeholder: "+1,-2",
-                  value: keys[it.id] || "",
+                  maxlength: "12",
+                  placeholder: "男A調,+1",
+                  value: keys[it.id] || it.key || "",
                   autocomplete: "off",
                   autocapitalize: "off",
                   spellcheck: "false",
@@ -1296,6 +1420,7 @@
                     if (v) keys[it.id] = v;
                     else delete keys[it.id];
                     saveKeys();
+                    saveDb();
                     refreshCardButtons();
                   }
                 })
@@ -1311,7 +1436,6 @@
       }));
     }
 
-    /* ---------- 匯出範本與歌庫 ---------- */
     function triggerDownload(filename, content, mime) {
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
@@ -1326,12 +1450,10 @@
 
     function csvEscape(val) {
       const s = String(val || "");
-      if (/[,"
-]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      if (/[,"\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
       return s;
     }
 
-    /* ---------- 事件綁定 ---------- */
     let searchTimer;
     $("q").addEventListener("input", () => {
       clearTimeout(searchTimer);
@@ -1346,23 +1468,17 @@
       if (e.key === "Enter") $("q").blur();
     });
     $("more").addEventListener("click", renderMore);
-
-    $("openQueue").addEventListener("click", () => {
-      updateSortBtnLabel();
-      renderQueue();
-      openSheet("queueSheet");
-    });
-    $("openUpload").addEventListener("click", () => openSheet("uploadSheet"));
     $("sortQueueByLen").addEventListener("click", sortQueueByTitleLength);
     $("sortQueueByArtist").addEventListener("click", sortQueueByArtist);
 
     $("copyAll").addEventListener("click", async () => {
-      const text = queue.map((it, i) =>
-        `${ i + 1 }. ${ it.title }${ it.artist ? " - " + it.artist : "" }${ keys[it.id] ? " [Key " + keys[it.id] + "]" : "" } (${ buildWatchUrl(it) })`
-      ).join("\n");
+      const text = queue.map((it, i) => {
+        const k = keys[it.id] || it.key || "";
+        return `${i + 1}. ${it.title}${it.artist ? " - " + it.artist : ""}${k ? " [Key " + k + "]" : ""} (${buildWatchUrl(it)})`;
+      }).join("\n");
       try {
         await navigator.clipboard.writeText(text);
-        toast(`已複製 ${ queue.length } 首 ✓`);
+        toast(`已複製 ${queue.length} 首 ✓`);
       } catch (_) {
         toast("複製失敗，請手動複製", true);
       }
@@ -1388,7 +1504,7 @@
           toast("檔案中找不到有效的歌名與 YouTube 連結", true);
         } else {
           const { added, updated } = mergeSongsIntoDb(records);
-          toast(`匯入完成：新增 ${ added } 首，更新 ${ updated } 首 ✓`);
+          toast(`匯入完成：新增 ${added} 首，更新 ${updated} 首 ✓`);
           closeSheets(false);
         }
       } catch (err) {
@@ -1399,45 +1515,55 @@
     });
 
     $("downloadSampleBtn").addEventListener("click", () => {
-      const sample = "\uFEFFtitle,artist,url
-朋友別哭,呂方,https://www.youtube.com/watch?v=9bZkp7q19f0
-晴天,周杰倫,https://youtu.be/DYptgVvkVLQ
-";
+      const sample = "\uFEFFtitle,artist,url,key\n至少還有你,林憶蓮,https://www.youtube.com/watch?v=vYOfb3lScas,男A調\n朋友別哭,呂方,https://www.youtube.com/watch?v=9bZkp7q19f0,-1\n晴天,周杰倫,https://youtu.be/DYptgVvkVLQ,\n";
       triggerDownload("youtube_songs_sample.csv", sample, "text/csv;charset=utf-8");
     });
 
     $("exportJsonBtn").addEventListener("click", () => {
       if (!songs.length) { toast("目前歌庫沒有歌曲可匯出", true); return; }
-      const data = songs.map(s => ({ title: s.title, artist: s.artist, url: s.url }));
+      const data = songs.map(s => ({
+        title: s.title,
+        artist: s.artist,
+        url: s.url,
+        key: keys[s.id] || s.key || ""
+      }));
       triggerDownload("yt_songs.json", JSON.stringify(data, null, 2), "application/json;charset=utf-8");
     });
 
     $("exportCsvBtn").addEventListener("click", () => {
       if (!songs.length) { toast("目前歌庫沒有歌曲可匯出", true); return; }
-      const lines = ["title,artist,url", ...songs.map(s => `${ csvEscape(s.title) },${ csvEscape(s.artist) },${ csvEscape(s.url) } `)];
-      triggerDownload("yt_songs.csv", "\uFEFF" + lines.join("
-"), "text/csv;charset=utf-8");
+      const lines = [
+        "title,artist,url,key",
+        ...songs.map(s => `${csvEscape(s.title)},${csvEscape(s.artist)},${csvEscape(s.url)},${csvEscape(keys[s.id] || s.key || "")}`)
+      ];
+      triggerDownload("yt_songs.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
     });
 
     $("addSingleBtn").addEventListener("click", () => {
       const title = $("addTitle").value.trim();
       const artist = $("addArtist").value.trim();
       const url = $("addUrl").value.trim();
-      const rec = normalizeSongRecord({ title, artist, url }, 0);
+      const key = $("addKey").value.trim();
+      const rec = normalizeSongRecord({ title, artist, url, key });
       if (!rec) {
         toast("請輸入歌名與有效的 YouTube 連結或 11 碼 ID", true);
         return;
+      }
+      if (rec.key) {
+        keys[rec.id] = rec.key;
+        saveKeys();
       }
       mergeSongsIntoDb([rec]);
       $("addTitle").value = "";
       $("addArtist").value = "";
       $("addUrl").value = "";
-      toast(`已新增「${ rec.title }」✓`);
+      $("addKey").value = "";
+      toast(`已新增「${rec.title}」✓`);
     });
 
     $("clearDbBtn").addEventListener("click", () => {
       if (!songs.length) return;
-      if (confirm(`確定清空全部 ${ songs.length } 首補充歌庫？`)) {
+      if (confirm(`確定清空全部 ${songs.length} 首補充歌庫？`)) {
         songs = [];
         artistFilter = "";
         saveDb();
@@ -1446,10 +1572,106 @@
       }
     });
 
-    $("bg").addEventListener("click", () => closeSheets(false));
-    document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheets(false)));
 
-    /* ---------- 啟動 ---------- */
+    let editingSongId = null;
+
+    function openEditSheet(song) {
+      editingSongId = song.id;
+      $("editTitle").value = song.title || "";
+      $("editArtist").value = song.artist || "";
+      $("editUrl").value = song.url || (song.vid ? `https://www.youtube.com/watch?v=${song.vid}` : "");
+      $("editKey").value = keys[song.id] || song.key || "";
+      openSheet("editSheet");
+    }
+
+    $("saveEditBtn").addEventListener("click", () => {
+      if (!editingSongId) return;
+      const oldSong = songs.find(s => s.id === editingSongId);
+      if (!oldSong) return;
+
+      const rawTitle = $("editTitle").value.trim();
+      const rawArtist = $("editArtist").value.trim();
+      const rawUrl = $("editUrl").value.trim();
+      const rawKey = $("editKey").value.trim();
+
+      const updatedRec = normalizeSongRecord({
+        title: rawTitle,
+        artist: rawArtist,
+        url: rawUrl,
+        key: rawKey
+      });
+
+      if (!updatedRec) {
+        toast("請確認歌名與有效的 YouTube 連結或 ID", true);
+        return;
+      }
+
+      const oldId = oldSong.id;
+      const newId = updatedRec.id;
+
+      // 處理 Key 映射與清理
+      if (oldId !== newId && keys[oldId] && !keys[newId] && !rawKey) {
+        updatedRec.key = keys[oldId];
+      }
+      if (oldId !== newId) {
+        delete keys[oldId];
+      }
+      if (updatedRec.key) {
+        keys[newId] = updatedRec.key;
+      } else {
+        delete keys[newId];
+      }
+      saveKeys();
+
+      // 更新歌庫陣列（若新 ID 已存在於其他筆，則替換並去重）
+      songs = songs
+        .map(s => (s.id === oldId ? updatedRec : s))
+        .filter((s, idx, arr) => arr.findIndex(item => item.id === s.id) === idx);
+      saveDb();
+
+      // 同步更新待唱清單中對應的項目
+      let queueChanged = false;
+      queue = queue.map(qItem => {
+        if (qItem.id === oldId) {
+          queueChanged = true;
+          return {
+            id: newId,
+            vid: updatedRec.vid,
+            title: updatedRec.title,
+            artist: updatedRec.artist,
+            url: updatedRec.url,
+            key: updatedRec.key || ""
+          };
+        }
+        return qItem;
+      });
+      if (queueChanged) saveQueue();
+
+      editingSongId = null;
+      refreshAllViews();
+      closeSheets(false);
+      toast(`已更新「${updatedRec.title}」✓`);
+    });
+
+    $("deleteSingleSongBtn").addEventListener("click", () => {
+      if (!editingSongId) return;
+      const target = songs.find(s => s.id === editingSongId);
+      if (!target) return;
+      if (!confirm(`確定從歌庫刪除「${target.title}」？`)) return;
+
+      songs = songs.filter(s => s.id !== editingSongId);
+      delete keys[editingSongId];
+      queue = queue.filter(qItem => qItem.id !== editingSongId);
+
+      saveDb();
+      saveKeys();
+      saveQueue();
+      editingSongId = null;
+      refreshAllViews();
+      closeSheets(false);
+      toast(`已刪除「${target.title}」`);
+    });
+
     initSongs();
   </script>
 </body>
