@@ -75,7 +75,7 @@ def type_digits(digits):
     for key in digits + "E":
         print("press", "Enter" if key == "E" else key)
         press(key)
-        time.sleep_ms(300)
+        time.sleep_ms(250)
 
 
 def extract_digits(raw_bytes):

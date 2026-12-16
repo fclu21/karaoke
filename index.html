@@ -84,11 +84,27 @@
       color: #fff;
       border: 0;
       border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 14px;
+      padding: 8px 12px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .qbtn.switch-btn {
+      background: var(--panel2);
+      border: 1px solid rgba(255, 255, 255, .16);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+
 
     .qbtn b {
       background: #fff;
@@ -687,7 +703,10 @@
         <h1>🎤 點歌<small id="total"></small></h1>
         <span id="headerDeviceBadge" class="mqtt-badge">機台：未就緒</span>
       </div>
-      <button class="qbtn" id="openQueue">我的清單<b id="qcount">0</b></button>
+      <div class="top-actions">
+        <a class="qbtn switch-btn" href="youtube_karaoke.html">📺 YT 歌單</a>
+        <button class="qbtn" id="openQueue">我的清單<b id="qcount">0</b></button>
+      </div>
     </div>
     <div class="search">
       <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"

@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1230">
+  <title>YouTube 補充歌單（機台無收錄）</title>
+  <style>
+    :root {
+      --bg: #1b1230;
+      --panel: #261a42;
+      --panel2: #31235a;
+      --text: #f4efff;
+      --muted: #a99bc9;
+      --accent: #ff4fa3;
+      --accent2: #7c5cff;
+      --yt: #ff0033;
+      --yt-hover: #d9002b;
+      --ok: #3ddc97;
+      --danger: #ff6b6b;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: linear-gradient(var(--bg) 88%, transparent);
+      padding: 12px 14px 10px;
+      padding-top: calc(12px + env(safe-area-inset-top));
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0;
+      letter-spacing: .5px;
+    }
+
+    h1 small {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 12px;
+      margin-left: 6px;
+    }
+
+    .qbtn {
+      flex: none;
+      background: var(--accent2);
+      color: #fff;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .qbtn.upload-btn {
+      background: var(--panel2);
+      border: 1px solid rgba(255, 255, 255, .16);
+    }
+
+    .qbtn.switch-btn {
+      background: var(--panel2);
+      border: 1px solid rgba(255, 255, 255, .16);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+
+
+    .qbtn b {
+      background: #fff;
+      color: var(--accent2);
+      border-radius: 999px;
+      padding: 0 7px;
+      margin-left: 4px;
+    }
+
+    .search {
+      position: relative;
+    }
+
+    .search input {
+      width: 100%;
+      font-size: 17px;
+      padding: 13px 40px 13px 16px;
+      border-radius: var(--radius);
+      border: 2px solid transparent;
+      background: var(--panel);
+      color: var(--text);
+      outline: none;
+    }
+
+    .search input:focus {
+      border-color: var(--accent);
+    }
+
+    .search button {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 20px;
+      padding: 6px 8px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 8px 2px 0;
+      line-height: 1.5;
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 0 2px;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex: none;
+      background: var(--panel);
+      color: var(--muted);
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .chip.on {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    main {
+      padding: 4px 14px 90px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .count {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 6px 2px 8px;
+    }
+
+    .song {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 11px 12px 11px 14px;
+      margin-bottom: 8px;
+    }
+
+    .song .info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .song .t {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      min-width: 0;
+    }
+
+    .song .t .sid {
+      flex: none;
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .song .t .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .song .a {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .song .a .artist {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 180px;
+    }
+
+    .song .a .tag {
+      flex: none;
+      font-size: 11px;
+      background: var(--panel2);
+      border-radius: 6px;
+      padding: 1px 6px;
+    }
+
+    .song .a .keytag {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .song .a .keytag:empty {
+      display: none;
+    }
+
+    .song-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .yt-play {
+      background: var(--yt);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .yt-play:hover {
+      background: var(--yt-hover);
+    }
+
+    .req {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .req[disabled] {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .more {
+      display: block;
+      width: 100%;
+      background: var(--panel);
+      color: var(--text);
+      border: 0;
+      border-radius: var(--radius);
+      padding: 13px;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    .more[hidden] {
+      display: none;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 12px;
+      line-height: 1.8;
+    }
+
+    /* 彈出面板 */
+    .sheet-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .55);
+      display: none;
+      z-index: 30;
+    }
+
+    .sheet-bg.open {
+      display: block;
+    }
+
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 31;
+      background: var(--panel);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+      max-height: 85vh;
+      overflow-y: auto;
+      transform: translateY(105%);
+      transition: transform .22s ease;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .sheet.open {
+      transform: none;
+    }
+
+    .sheet h2 {
+      margin: 0 0 12px;
+      font-size: 17px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sheet h2 .title-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .sort-btn {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px !important;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sheet h2 button[data-close] {
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .qrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .qrow .n {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent2);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .qrow:first-child .n {
+      background: var(--ok);
+      color: #003d24;
+    }
+
+    .qrow .info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .qrow .t {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      min-width: 0;
+    }
+
+    .qrow .t .name {
+      flex: 1;
+      min-width: 0;
+      word-break: break-all;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .qrow .a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .qrow .a .artist {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .qrow button {
+      flex: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .qrow .send-one {
+      background: var(--yt);
+      color: #fff;
+    }
+
+    .qrow .rm {
+      background: transparent;
+      color: var(--danger);
+      padding: 2px 6px !important;
+    }
+
+    .qrow .keyrow {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .qrow .keyrow label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .qrow .keyin {
+      width: 74px;
+      font-size: 15px;
+      padding: 5px 6px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+
+    .qrow .keyin:focus {
+      border-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .actions[hidden] {
+      display: none;
+    }
+
+    .copyall {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .clearall {
+      flex: none;
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 10px 10px;
+      cursor: pointer;
+    }
+
+    /* 上傳與新增區塊 */
+    .card-box {
+      background: var(--panel2);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card-box h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .card-box p {
+      margin: 0 0 10px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-grid input {
+      width: 100%;
+      font-size: 15px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+
+    .form-grid input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .primary-btn {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .danger-btn {
+      background: rgba(255, 107, 107, .16);
+      color: var(--danger);
+      border: 1px solid rgba(255, 107, 107, .35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .file-drop {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1.5px dashed var(--accent2);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 20px);
+      background: #fff;
+      color: #111;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      opacity: 0;
+      transition: .25s;
+      z-index: 50;
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast.err {
+      background: var(--danger);
+      color: #fff;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="top">
+      <div class="top-left">
+        <h1>📺 YT 補充歌單<small id="total">0 首</small></h1>
+      </div>
+      <div class="top-actions">
+        <a class="qbtn switch-btn" href="index.html">🎤 機台點歌</a>
+        <button type="button" class="qbtn upload-btn" id="openUpload" onclick="openUploadSheet()">📂 匯入 / 新增</button>
+        <button class="qbtn" id="openQueue">待唱<b id="qcount">0</b></button>
+      </div>
+    </div>
+    <div class="search">
+      <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
+        spellcheck="false" placeholder="搜尋歌名、歌手">
+      <button id="clear" aria-label="清除">✕</button>
+    </div>
+    <div class="hint" id="hint">點選「▶ 播放」在手機開啟 YouTube 後，直接按右上角 <b>投放 (Cast)</b> 送到電視</div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <main>
+    <div class="count" id="count"></div>
+    <div id="list"></div>
+    <button class="more" id="more" hidden>顯示更多</button>
+  </main>
+
+  <div class="sheet-bg" id="bg"></div>
+
+  <!-- 待唱清單面板 -->
+  <div class="sheet" id="queueSheet">
+    <h2>
+      <span class="title-left">
+        我的待唱清單
+        <button type="button" class="sort-btn" id="sortQueueByLen">曲目排序 ↑</button>
+        <button type="button" class="sort-btn" id="sortQueueByArtist">歌手排序 ↑</button>
+      </span>
+      <button data-close>✕</button>
+    </h2>
+    <div id="queueList"></div>
+    <div class="actions" id="actions" hidden>
+      <button class="copyall" id="copyAll">📋 複製清單</button>
+      <button class="clearall" id="clearAll">清空待唱</button>
+    </div>
+  </div>
+
+  <!-- 匯入檔案與單首新增面板 -->
+  <div class="sheet" id="uploadSheet">
+    <h2>
+      <span class="title-left">匯入 / 管理 YouTube 歌單</span>
+      <button data-close>✕</button>
+    </h2>
+
+    <div class="card-box">
+      <h3>1. 從檔案批量匯入（CSV / TSV / TXT / JSON）</h3>
+      <p>
+        支援欄位：<b>歌名 (title)</b>、<b>歌手 (artist)</b>、<b>YouTube 連結或 ID (url)</b>。<br>
+        CSV/TSV 範例：<code>朋友別哭,呂方,https://www.youtube.com/watch?v=xxxx</code>（有無標題列皆可自動辨識）
+      </p>
+      <label class="file-drop" for="songFileInput">
+        📁 選擇歌單檔案上傳（.csv / .txt / .tsv / .json）
+      </label>
+      <input id="songFileInput" type="file" accept=".csv,.tsv,.txt,.json,text/csv,text/plain,application/json" hidden>
+      <div class="btn-row">
+        <button type="button" class="secondary-btn" id="downloadSampleBtn">⬇ 下載 CSV 範本</button>
+        <button type="button" class="secondary-btn" id="exportJsonBtn">📤 匯出目前歌庫 (JSON)</button>
+        <button type="button" class="secondary-btn" id="exportCsvBtn">📤 匯出目前歌庫 (CSV)</button>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <h3>2. 單首快速新增</h3>
+      <div class="form-grid">
+        <input id="addTitle" type="text" placeholder="歌名（必填）">
+        <input id="addArtist" type="text" placeholder="歌手（選填）">
+        <input id="addUrl" type="text" placeholder="YouTube 網址或 11 碼 Video ID（必填）">
+      </div>
+      <div class="btn-row">
+        <button type="button" class="primary-btn" id="addSingleBtn">＋ 加入歌庫</button>
+        <button type="button" class="danger-btn" id="clearDbBtn">清空全部歌庫</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ====== 設定 ====== */
+    const CONFIG = {
+      DEFAULT_SONGS_URL: "yt_songs.json", // 若同目錄有放預設 JSON 檔會自動載入（可選）
+      PAGE_SIZE: 50,
+      STORAGE_DB_KEY: "yt_extra_songs_v1",
+      STORAGE_QUEUE_KEY: "yt_extra_queue_v1",
+      STORAGE_KEYS_KEY: "yt_extra_song_keys_v1",
+    };
+
+    const $ = id => document.getElementById(id);
+
+    let songs = [];
+    let filtered = [];
+    let shown = 0;
+    let artistFilter = "";
+    let queueSortAsc = true;
+    let queueArtistSortAsc = true;
+    let pushedSheetState = false;
+
+    let queue = [];
+    try { queue = JSON.parse(localStorage.getItem(CONFIG.STORAGE_QUEUE_KEY) || "[]"); } catch (e) { queue = []; }
+
+    let keys = {};
+    try { keys = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS_KEY) || "{}"); } catch (e) { keys = {}; }
+    const keyText = id => keys[id] ? "Key " + keys[id] : "";
+
+    /* ---------- 工具函式 ---------- */
+    function el(tag, props = {}, ...kids) {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(props)) {
+        if (k === "class") n.className = v;
+        else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+        else n.setAttribute(k, v);
+      }
+      for (const c of kids) n.append(c);
+      return n;
+    }
+
+    const norm = s => (s || "").normalize("NFKC").toLowerCase();
+    const titleLen = s => [...String(s || "").trim()].length;
+
+    function toast(msg, err) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => t.className = "toast", 2400);
+    }
+
+    function extractVideoId(input) {
+      const trimmed = String(input || "").trim();
+      if (!trimmed) return null;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      try {
+        const url = new URL(trimmed);
+        if (url.hostname.includes("youtu.be")) {
+          const id = url.pathname.slice(1).split("/")[0];
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        const v = url.searchParams.get("v");
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = url.pathname.match(/\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})/);
+        if (m) return m[1];
+      } catch (_) {
+        const m = trimmed.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{11})/);
+        if (m) return m[1];
+      }
+      return null;
+    }
+
+    function buildWatchUrl(song) {
+      if (song.url && /^https?:\/\//i.test(song.url)) {
+        return song.url;
+      }
+      return `https://www.youtube.com/watch?v=${song.vid}`;
+    }
+
+    function playOnYouTube(song) {
+      const watchUrl = buildWatchUrl(song);
+      toast(`開啟 YouTube：${song.title}`);
+      // 直接在手機開啟 YouTube 連結（Android / iOS 通常會自動喚起 YouTube App）
+      window.location.href = watchUrl;
+    }
+
+    function normalizeSongRecord(raw, idx) {
+      const title = String(raw.title || raw.name || raw.song || "").trim();
+      const artist = String(raw.artist || raw.singer || "").trim();
+      const rawUrl = String(raw.url || raw.link || raw.vid || raw.id || "").trim();
+      const vid = extractVideoId(rawUrl);
+      if (!title || !vid) return null;
+      const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://www.youtube.com/watch?v=${vid}`;
+      const id = vid;
+      return {
+        id,
+        vid,
+        title,
+        artist,
+        url,
+        tlen: titleLen(title),
+        hay: norm(`${title} ${artist} ${vid}`),
+        tl: norm(title),
+        al: norm(artist),
+      };
+    }
+
+    function saveDb() {
+      const plain = songs.map(s => ({ title: s.title, artist: s.artist, url: s.url, vid: s.vid }));
+      try {
+        localStorage.setItem(CONFIG.STORAGE_DB_KEY, JSON.stringify(plain));
+      } catch (e) {
+        toast("瀏覽器儲存空間不足，請精簡歌單", true);
+      }
+    }
+
+    function saveQueue() {
+      try { localStorage.setItem(CONFIG.STORAGE_QUEUE_KEY, JSON.stringify(queue)); } catch (e) { }
+    }
+
+    function saveKeys() {
+      try { localStorage.setItem(CONFIG.STORAGE_KEYS_KEY, JSON.stringify(keys)); } catch (e) { }
+    }
+
+    /* ---------- 檔案解析（支援 CSV / TSV / TXT / JSON） ---------- */
+    function splitDelimitedLine(line, delimiter) {
+      const res = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === delimiter && !inQuotes) {
+          res.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function parseUploadedText(text, fileName) {
+      const cleanText = text.replace(/^\uFEFF/, "").trim();
+      if (!cleanText) return [];
+
+      // 1. JSON 格式
+      if (cleanText.startsWith("[") || cleanText.startsWith("{") || fileName.toLowerCase().endsWith(".json")) {
+        const parsed = JSON.parse(cleanText);
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.songs) ? parsed.songs : []);
+        return arr.map((item, i) => normalizeSongRecord(item, i)).filter(Boolean);
+      }
+
+      // 2. CSV / TSV / TXT 格式
+      const lines = cleanText.split(/
+        ?
+/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return [];
+
+      const firstLine = lines[0];
+      let delimiter = ",";
+      if (firstLine.includes("	")) delimiter = "	";
+      else if (firstLine.includes("|") && !firstLine.includes(",")) delimiter = "|";
+
+      const rows = lines.map(l => splitDelimitedLine(l, delimiter));
+      let startIdx = 0;
+      let colMap = { title: 0, artist: 1, url: 2 };
+
+      // 檢查是否有標題列
+      const headerLower = rows[0].map(c => c.toLowerCase());
+      const hasUrlHeader = headerLower.some(h => ["url", "link", "youtube", "網址", "連結", "vid", "id"].includes(h));
+      const hasTitleHeader = headerLower.some(h => ["title", "song", "name", "歌名", "曲名", "歌曲"].includes(h));
+
+      if (hasUrlHeader || hasTitleHeader) {
+        startIdx = 1;
+        headerLower.forEach((h, idx) => {
+          if (["title", "song", "name", "歌名", "曲名", "歌曲"].includes(h)) colMap.title = idx;
+          else if (["artist", "singer", "歌手", "演唱者", "藝人"].includes(h)) colMap.artist = idx;
+          else if (["url", "link", "youtube", "網址", "連結", "vid", "id"].includes(h)) colMap.url = idx;
+        });
+      }
+
+      const out = [];
+      for (let i = startIdx; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r.length) continue;
+
+        // 若只有 2 欄（例如：歌名, YouTube連結），自動容錯處理
+        let title = r[colMap.title] || "";
+        let artist = r[colMap.artist] || "";
+        let url = r[colMap.url] || "";
+
+        if (!url && artist && extractVideoId(artist)) {
+          url = artist;
+          artist = "";
+        }
+
+        const rec = normalizeSongRecord({ title, artist, url }, i);
+        if (rec) out.push(rec);
+      }
+      return out;
+    }
+
+    function mergeSongsIntoDb(newRecords) {
+      const map = new Map(songs.map(s => [s.vid, s]));
+      let added = 0;
+      let updated = 0;
+      for (const rec of newRecords) {
+        if (map.has(rec.vid)) {
+          map.set(rec.vid, rec);
+          updated++;
+        } else {
+          map.set(rec.vid, rec);
+          added++;
+        }
+      }
+      songs = Array.from(map.values());
+      saveDb();
+      refreshAllViews();
+      return { added, updated };
+    }
+
+    /* ---------- 載入與渲染 ---------- */
+    async function initSongs() {
+      let localList = [];
+      try {
+        localList = JSON.parse(localStorage.getItem(CONFIG.STORAGE_DB_KEY) || "[]");
+      } catch (e) {
+        localList = [];
+      }
+
+      if (Array.isArray(localList) && localList.length) {
+        songs = localList.map((r, i) => normalizeSongRecord(r, i)).filter(Boolean);
+        refreshAllViews();
+        return;
+      }
+
+      // 若本機尚無資料，嘗試讀取同目錄下的預設 yt_songs.json（若無檔案則靜默忽略）
+      try {
+        const res = await fetch(CONFIG.DEFAULT_SONGS_URL, { cache: "no-cache" });
+        if (res.ok) {
+          const data = await res.json();
+          const arr = Array.isArray(data) ? data : (Array.isArray(data.songs) ? data.songs : []);
+          songs = arr.map((r, i) => normalizeSongRecord(r, i)).filter(Boolean);
+          if (songs.length) saveDb();
+        }
+      } catch (_) { }
+
+      refreshAllViews();
+    }
+
+    function refreshAllViews() {
+      $("total").textContent = songs.length.toLocaleString() + " 首";
+      buildArtistChips();
+      search();
+      updateQueueBadge();
+    }
+
+    function buildArtistChips() {
+      const counts = {};
+      songs.forEach(s => {
+        if (s.artist) counts[s.artist] = (counts[s.artist] || 0) + 1;
+      });
+      const box = $("chips");
+      box.replaceChildren();
+
+      const artists = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+      if (!artists.length) return;
+
+      if (artistFilter && !counts[artistFilter]) artistFilter = "";
+
+      const mk = (name, label) => {
+        const b = el("button", { class: "chip" + (artistFilter === name ? " on" : "") }, label);
+        b.addEventListener("click", () => {
+          artistFilter = name;
+          buildArtistChips();
+          search();
+        });
+        box.append(b);
+      };
+
+      mk("", "全部歌手");
+      artists.slice(0, 30).forEach(a => mk(a, `${a} (${counts[a]})`));
+    }
+
+    function search() {
+      const q = norm($("q").value).trim();
+      const tokens = q ? q.split(/\s+/) : [];
+      $("clear").style.display = q ? "block" : "none";
+      $("hint").hidden = !!q;
+
+      const out = [];
+      for (const s of songs) {
+        if (artistFilter && s.artist !== artistFilter) continue;
+        let score = 0;
+        let ok = true;
+        for (const t of tokens) {
+          if (!s.hay.includes(t)) { ok = false; break; }
+          if (s.tl === t || s.al === t) score += 60;
+          else if (s.tl.startsWith(t)) score += 30;
+          else if (s.tl.includes(t)) score += 20;
+          else if (s.al.includes(t)) score += 15;
+        }
+        if (ok) {
+          s._score = score;
+          out.push(s);
+        }
+      }
+
+      if (tokens.length) {
+        out.sort((a, b) => (b._score - a._score) || (a.tlen - b.tlen));
+      }
+
+      filtered = out;
+      shown = 0;
+      $("list").replaceChildren();
+      $("count").textContent = songs.length
+        ? (tokens.length || artistFilter ? `找到 ${out.length.toLocaleString()} 首` : `共 ${songs.length.toLocaleString()} 首補充歌曲`)
+        : "";
+      renderMore();
+    }
+
+    function isQueued(id) {
+      return queue.some(i => i.id === id);
+    }
+
+    function renderMore() {
+      const list = $("list");
+      if (!songs.length) {
+        list.replaceChildren(
+          el("div", { class: "empty" },
+            "尚未匯入任何 YouTube 補充歌曲",
+            el("br"),
+            "請點右上角「📂 匯入 / 新增」上傳 CSV / TXT / JSON 歌單檔案")
+        );
+        $("more").hidden = true;
+        return;
+      }
+
+      if (!filtered.length) {
+        list.replaceChildren(
+          el("div", { class: "empty" }, "找不到符合的歌曲或歌手", el("br"), "試試調整關鍵字或切換上方歌手篩選")
+        );
+        $("more").hidden = true;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      for (const s of filtered.slice(shown, shown + CONFIG.PAGE_SIZE)) {
+        const line2 = el("div", { class: "a" },
+          el("span", { class: "artist" }, s.artist || "未標註歌手"),
+          el("span", { class: "tag" }, `${s.tlen}字`),
+          el("span", { class: "tag keytag", "data-id": s.id }, keyText(s.id))
+        );
+
+        const playBtn = el("button", { class: "yt-play" }, "▶ 播放");
+        playBtn.addEventListener("click", () => playOnYouTube(s));
+
+        const addBtn = el("button", { class: "req", "data-id": s.id }, isQueued(s.id) ? "已選" : "+待唱");
+        if (isQueued(s.id)) addBtn.disabled = true;
+        addBtn.addEventListener("click", () => addSongToQueue(s));
+
+        frag.append(
+          el("div", { class: "song" },
+            el("div", { class: "info" },
+              el("div", { class: "t" },
+                el("span", { class: "sid" }, "YT"),
+                el("span", { class: "name" }, s.title)
+              ),
+              line2
+            ),
+            el("div", { class: "song-btns" }, playBtn, addBtn)
+          )
+        );
+      }
+
+      list.append(frag);
+      shown = Math.min(shown + CONFIG.PAGE_SIZE, filtered.length);
+      $("more").hidden = shown >= filtered.length;
+      $("more").textContent = `顯示更多（還有 ${(filtered.length - shown).toLocaleString()} 首）`;
+    }
+
+    function refreshCardButtons() {
+      document.querySelectorAll(".keytag[data-id]").forEach(t => {
+        t.textContent = keyText(t.dataset.id);
+      });
+      document.querySelectorAll(".req[data-id]").forEach(b => {
+        const q = isQueued(b.dataset.id);
+        b.disabled = q;
+        b.textContent = q ? "已選" : "+待唱";
+      });
+    }
+
+    /* ---------- 面板與待唱清單 ---------- */
+
+    function openUploadSheet() {
+      updateSortBtnLabel();
+      openSheet("uploadSheet");
+    }
+
+    function openSheet(id) {
+      $("bg").classList.add("open");
+      $(id).classList.add("open");
+      if (!pushedSheetState) {
+        try {
+          history.pushState({ ytSheet: id }, "");
+          pushedSheetState = true;
+        } catch (e) { }
+      }
+    }
+
+    function closeSheets(fromPopstate = false) {
+      $("bg").classList.remove("open");
+      document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open"));
+      if (fromPopstate) {
+        pushedSheetState = false;
+      } else if (pushedSheetState) {
+        pushedSheetState = false;
+        try { history.back(); } catch (e) { }
+      }
+    }
+
+    window.addEventListener("popstate", () => {
+      const hasOpen = [...document.querySelectorAll(".sheet")].some(s => s.classList.contains("open"));
+      if (hasOpen) closeSheets(true);
+      else pushedSheetState = false;
+    });
+
+    function updateQueueBadge() {
+      $("qcount").textContent = queue.length;
+    }
+
+    function addSongToQueue(s) {
+      if (isQueued(s.id)) return;
+      queue.push({ id: s.id, vid: s.vid, title: s.title, artist: s.artist, url: s.url });
+      saveQueue();
+      updateQueueBadge();
+      refreshCardButtons();
+      toast("已加入待唱清單 🎤");
+    }
+
+    function removeFromQueue(id) {
+      queue = queue.filter(i => i.id !== id);
+      saveQueue();
+      updateQueueBadge();
+      renderQueue();
+      refreshCardButtons();
+    }
+
+    function sortQueueByTitleLength() {
+      if (!queue.length) return;
+      queue.sort((a, b) => {
+        const diff = titleLen(a.title) - titleLen(b.title);
+        return queueSortAsc ? diff : -diff;
+      });
+      queueSortAsc = !queueSortAsc;
+      saveQueue();
+      updateSortBtnLabel();
+      renderQueue();
+    }
+
+    function sortQueueByArtist() {
+      if (!queue.length) return;
+      queue.sort((a, b) => {
+        const aName = (a.artist || "").trim();
+        const bName = (b.artist || "").trim();
+        if (!aName && bName) return 1;
+        if (aName && !bName) return -1;
+        const cmp = aName.localeCompare(bName, "zh-Hant", { numeric: true, sensitivity: "base" });
+        const diff = cmp !== 0 ? cmp : (titleLen(a.title) - titleLen(b.title));
+        return queueArtistSortAsc ? diff : -diff;
+      });
+      queueArtistSortAsc = !queueArtistSortAsc;
+      saveQueue();
+      updateSortBtnLabel();
+      renderQueue();
+    }
+
+    function updateSortBtnLabel() {
+      $("sortQueueByLen").textContent = queueSortAsc ? "曲目排序 ↑" : "曲目排序 ↓";
+      $("sortQueueByArtist").textContent = queueArtistSortAsc ? "歌手排序 ↑" : "歌手排序 ↓";
+    }
+
+    function renderQueue() {
+      const box = $("queueList");
+      $("actions").hidden = !queue.length;
+      if (!queue.length) {
+        box.replaceChildren(
+          el("div", { class: "empty" }, "目前沒有待唱歌曲", el("br"), "可在清單點「+待唱」暫存，或直接按「▶ 播放」開 YouTube 投放")
+        );
+        return;
+      }
+
+      box.replaceChildren(...queue.map((it, i) => {
+        const len = titleLen(it.title);
+        return el("div", { class: "qrow" },
+          el("div", { class: "n" }, String(i + 1)),
+          el("div", { class: "info" },
+            el("div", { class: "t" },
+              el("span", { class: "name" }, it.title),
+              el("div", { class: "keyrow" },
+                el("label", {}, "Key"),
+                el("input", {
+                  class: "keyin",
+                  type: "text",
+                  maxlength: "8",
+                  placeholder: "+1,-2",
+                  value: keys[it.id] || "",
+                  autocomplete: "off",
+                  autocapitalize: "off",
+                  spellcheck: "false",
+                  oninput: e => {
+                    const v = e.target.value.trim();
+                    if (v) keys[it.id] = v;
+                    else delete keys[it.id];
+                    saveKeys();
+                    refreshCardButtons();
+                  }
+                })
+              )
+            ),
+            el("div", { class: "a" },
+              el("span", { class: "artist" }, `${it.artist || "—"} · ${len}字`),
+              el("button", { class: "send-one", onclick: () => playOnYouTube(it) }, "▶ 播放"),
+              el("button", { class: "rm", onclick: () => removeFromQueue(it.id) }, "移除")
+            )
+          )
+        );
+      }));
+    }
+
+    /* ---------- 匯出範本與歌庫 ---------- */
+    function triggerDownload(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function csvEscape(val) {
+      const s = String(val || "");
+      if (/[,"
+]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
+    }
+
+    /* ---------- 事件綁定 ---------- */
+    let searchTimer;
+    $("q").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(search, 100);
+    });
+    $("clear").addEventListener("click", () => {
+      $("q").value = "";
+      search();
+      $("q").focus();
+    });
+    $("q").addEventListener("keydown", e => {
+      if (e.key === "Enter") $("q").blur();
+    });
+    $("more").addEventListener("click", renderMore);
+
+    $("openQueue").addEventListener("click", () => {
+      updateSortBtnLabel();
+      renderQueue();
+      openSheet("queueSheet");
+    });
+    $("openUpload").addEventListener("click", () => openSheet("uploadSheet"));
+    $("sortQueueByLen").addEventListener("click", sortQueueByTitleLength);
+    $("sortQueueByArtist").addEventListener("click", sortQueueByArtist);
+
+    $("copyAll").addEventListener("click", async () => {
+      const text = queue.map((it, i) =>
+        `${ i + 1 }. ${ it.title }${ it.artist ? " - " + it.artist : "" }${ keys[it.id] ? " [Key " + keys[it.id] + "]" : "" } (${ buildWatchUrl(it) })`
+      ).join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`已複製 ${ queue.length } 首 ✓`);
+      } catch (_) {
+        toast("複製失敗，請手動複製", true);
+      }
+    });
+
+    $("clearAll").addEventListener("click", () => {
+      if (confirm("確定清空待唱清單？（已記錄的 Key 會保留）")) {
+        queue = [];
+        saveQueue();
+        updateQueueBadge();
+        renderQueue();
+        refreshCardButtons();
+      }
+    });
+
+    $("songFileInput").addEventListener("change", async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const records = parseUploadedText(text, file.name);
+        if (!records.length) {
+          toast("檔案中找不到有效的歌名與 YouTube 連結", true);
+        } else {
+          const { added, updated } = mergeSongsIntoDb(records);
+          toast(`匯入完成：新增 ${ added } 首，更新 ${ updated } 首 ✓`);
+          closeSheets(false);
+        }
+      } catch (err) {
+        toast("檔案解析失敗，請確認格式正確", true);
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    $("downloadSampleBtn").addEventListener("click", () => {
+      const sample = "\uFEFFtitle,artist,url
+朋友別哭,呂方,https://www.youtube.com/watch?v=9bZkp7q19f0
+晴天,周杰倫,https://youtu.be/DYptgVvkVLQ
+";
+      triggerDownload("youtube_songs_sample.csv", sample, "text/csv;charset=utf-8");
+    });
+
+    $("exportJsonBtn").addEventListener("click", () => {
+      if (!songs.length) { toast("目前歌庫沒有歌曲可匯出", true); return; }
+      const data = songs.map(s => ({ title: s.title, artist: s.artist, url: s.url }));
+      triggerDownload("yt_songs.json", JSON.stringify(data, null, 2), "application/json;charset=utf-8");
+    });
+
+    $("exportCsvBtn").addEventListener("click", () => {
+      if (!songs.length) { toast("目前歌庫沒有歌曲可匯出", true); return; }
+      const lines = ["title,artist,url", ...songs.map(s => `${ csvEscape(s.title) },${ csvEscape(s.artist) },${ csvEscape(s.url) } `)];
+      triggerDownload("yt_songs.csv", "\uFEFF" + lines.join("
+"), "text/csv;charset=utf-8");
+    });
+
+    $("addSingleBtn").addEventListener("click", () => {
+      const title = $("addTitle").value.trim();
+      const artist = $("addArtist").value.trim();
+      const url = $("addUrl").value.trim();
+      const rec = normalizeSongRecord({ title, artist, url }, 0);
+      if (!rec) {
+        toast("請輸入歌名與有效的 YouTube 連結或 11 碼 ID", true);
+        return;
+      }
+      mergeSongsIntoDb([rec]);
+      $("addTitle").value = "";
+      $("addArtist").value = "";
+      $("addUrl").value = "";
+      toast(`已新增「${ rec.title }」✓`);
+    });
+
+    $("clearDbBtn").addEventListener("click", () => {
+      if (!songs.length) return;
+      if (confirm(`確定清空全部 ${ songs.length } 首補充歌庫？`)) {
+        songs = [];
+        artistFilter = "";
+        saveDb();
+        refreshAllViews();
+        toast("已清空補充歌庫");
+      }
+    });
+
+    $("bg").addEventListener("click", () => closeSheets(false));
+    document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheets(false)));
+
+    /* ---------- 啟動 ---------- */
+    initSongs();
+  </script>
+</body>
+
+</html>
