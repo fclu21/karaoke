@@ -108,38 +108,6 @@
       border: 1px solid rgba(255, 107, 107, .35);
     }
 
-    .settings-box {
-      max-width: 780px;
-      margin: 0 auto;
-      background: var(--panel);
-      border-radius: var(--radius);
-      padding: 12px;
-      display: none;
-    }
-
-    .settings-box.open {
-      display: block;
-    }
-
-    .settings-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .settings-row input {
-      flex: 1;
-      min-width: 220px;
-      font-size: 14px;
-      padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, .15);
-      background: var(--bg);
-      color: var(--text);
-      outline: none;
-    }
-
     .status-line {
       max-width: 780px;
       margin: 6px auto 0;
@@ -276,16 +244,6 @@
       <div class="actions-bar">
         <button class="btn-secondary" id="toggleDoneBtn">顯示已唱</button>
         <button class="btn-secondary" id="refreshBtn">↻ 立即更新</button>
-        <button class="btn-secondary" id="settingsBtn">⚙ 連線設定</button>
-      </div>
-    </div>
-
-    <div class="settings-box" id="settingsBox">
-      <div class="settings-row">
-        <input id="gasUrlInput" type="text"
-          placeholder="貼上 Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec)">
-        <button class="btn-primary" id="saveUrlBtn">儲存</button>
-        <button class="btn-danger" id="clearDoneBtn">清除已唱紀錄</button>
       </div>
     </div>
 
@@ -315,7 +273,7 @@
     let pollTimer = null;
 
     function getGasUrl() {
-      return (localStorage.getItem(CONFIG.STORAGE_GAS_URL_KEY) || CONFIG.GAS_QUEUE_URL || "").trim();
+      return (CONFIG.GAS_QUEUE_URL || "").trim();
     }
 
     function toast(msg, err) {
@@ -339,9 +297,8 @@
     async function fetchQueue(silent = false) {
       const url = getGasUrl();
       if (!url) {
-        $("settingsBox").classList.add("open");
-        $("statusText").textContent = "請先填入 Google Apps Script Web App URL";
-        $("queueList").innerHTML = `<div class="empty">尚未設定 Google Sheets 連線網址<br>請在上方填入部署好的 Web App URL 並按「儲存」</div>`;
+        $("statusText").textContent = "未設定內建 Google Apps Script 網址";
+        $("queueList").innerHTML = `<div class="empty">尚未設定內建 GAS_QUEUE_URL</div>`;
         return;
       }
 
@@ -478,31 +435,12 @@
       }));
     }
 
-    $("settingsBtn").addEventListener("click", () => {
-      $("gasUrlInput").value = getGasUrl();
-      $("settingsBox").classList.toggle("open");
-    });
-
-    $("saveUrlBtn").addEventListener("click", () => {
-      const val = $("gasUrlInput").value.trim();
-      localStorage.setItem(CONFIG.STORAGE_GAS_URL_KEY, val);
-      $("settingsBox").classList.remove("open");
-      toast("已儲存連線網址 ✓");
-      fetchQueue(false);
-    });
-
     $("refreshBtn").addEventListener("click", () => fetchQueue(false));
 
     $("toggleDoneBtn").addEventListener("click", () => {
       showDone = !showDone;
       $("toggleDoneBtn").textContent = showDone ? "隱藏已唱" : "顯示已唱";
       fetchQueue(true);
-    });
-
-    $("clearDoneBtn").addEventListener("click", () => {
-      if (confirm("確定清除所有「已唱」紀錄？")) {
-        postAction({ action: "clear_done" }, "已清除已唱紀錄");
-      }
     });
 
     function startPolling() {
@@ -526,7 +464,6 @@
     });
 
     // Init
-    $("gasUrlInput").value = getGasUrl();
     fetchQueue(true);
     startPolling();
   </script>
