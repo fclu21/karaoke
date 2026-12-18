@@ -304,20 +304,19 @@
   <script>
     const CONFIG = {
       STORAGE_GAS_URL_KEY: "yt_gas_queue_url_v1",
-      GAS_QUEUE_URL: "https://script.google.com/macros/s/AKfycbwVHJvZlfeRm2t5px7OWecgiF8vhTRxvaeeNZUbsbwzHzC_Dp8L-KCkUAuJmtcPeldMJg/exec",
+      GAS_QUEUE_URL: "",
       PARTY_CODE: "84",
       POLL_INTERVAL_MS: 2000
     };
 
-
     const $ = id => document.getElementById(id);
     let showDone = false;
+    let latestItems = [];
     let pollTimer = null;
 
     function getGasUrl() {
       return (localStorage.getItem(CONFIG.STORAGE_GAS_URL_KEY) || CONFIG.GAS_QUEUE_URL || "").trim();
     }
-
 
     function toast(msg, err) {
       const t = $("toast");
@@ -353,9 +352,10 @@
         if (!data || !data.ok) {
           throw new Error((data && data.error) || "回傳格式錯誤");
         }
-        renderList(data.items || []);
+        latestItems = data.items || [];
+        renderList(latestItems);
         const nowStr = new Date().toLocaleTimeString("zh-Hant", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        $("statusText").textContent = `最後同步：${nowStr}（每 3 秒自動更新）`;
+        $("statusText").textContent = `最後同步：${nowStr}（每 5 秒自動更新）`;
       } catch (err) {
         $("statusText").textContent = "同步失敗，請確認網路與 Apps Script 部署權限";
         if (!silent) toast("無法取得清單：" + err.message, true);
@@ -439,18 +439,14 @@
         playBtn.onclick = () => {
           const watchUrl = it.url || `https://www.youtube.com/watch?v=${it.vid}`;
           window.open(watchUrl, "_blank", "noopener");
+          if (it.status !== "done") {
+            it.status = "done";
+            card.classList.add("done");
+            num.textContent = "✓";
+            renderList(latestItems);
+            postAction({ action: "done", id: it.id }, `已開啟並標記「${it.title}」為已唱`);
+          }
         };
-
-        const statusBtn = document.createElement("button");
-        if (it.status === "done") {
-          statusBtn.className = "btn-secondary";
-          statusBtn.textContent = "↺ 恢復";
-          statusBtn.onclick = () => postAction({ action: "restore", id: it.id }, `已恢復「${it.title}」`);
-        } else {
-          statusBtn.className = "btn-ok";
-          statusBtn.textContent = "✓ 已唱";
-          statusBtn.onclick = () => postAction({ action: "done", id: it.id }, `已標記「${it.title}」唱完`);
-        }
 
         const rmBtn = document.createElement("button");
         rmBtn.className = "btn-danger";
@@ -458,11 +454,25 @@
         rmBtn.title = "移除";
         rmBtn.onclick = () => {
           if (confirm(`確定移除「${it.title}」？`)) {
+            latestItems = latestItems.filter(x => x.id !== it.id);
+            renderList(latestItems);
             postAction({ action: "remove", id: it.id }, `已移除「${it.title}」`);
           }
         };
 
-        btns.append(playBtn, statusBtn, rmBtn);
+        btns.append(playBtn);
+        if (it.status === "done") {
+          const restoreBtn = document.createElement("button");
+          restoreBtn.className = "btn-secondary";
+          restoreBtn.textContent = "↺ 恢復";
+          restoreBtn.onclick = () => {
+            it.status = "pending";
+            renderList(latestItems);
+            postAction({ action: "restore", id: it.id }, `已恢復「${it.title}」`);
+          };
+          btns.append(restoreBtn);
+        }
+        btns.append(rmBtn);
         card.append(num, info, btns);
         return card;
       }));
@@ -488,7 +498,6 @@
       $("toggleDoneBtn").textContent = showDone ? "隱藏已唱" : "顯示已唱";
       fetchQueue(true);
     });
-
 
     $("clearDoneBtn").addEventListener("click", () => {
       if (confirm("確定清除所有「已唱」紀錄？")) {
@@ -521,13 +530,6 @@
     fetchQueue(true);
     startPolling();
   </script>
-
-
-
-
-
-
-
 </body>
 
 </html>
