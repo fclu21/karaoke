@@ -5,6 +5,10 @@ __pycache__/
 
 *.py
 *.db
+karaoke_transmit.py
+make_qr.py
+songs_db.py
+build_songs.py
 
 
 
