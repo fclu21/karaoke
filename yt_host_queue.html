@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#140d24">
+  <title>主持人 YouTube 控場清單</title>
+  <style>
+    :root {
+      --bg: #140d24;
+      --panel: #22163b;
+      --panel2: #2e1f52;
+      --text: #f4efff;
+      --muted: #a99bc9;
+      --accent: #ff4fa3;
+      --accent2: #7c5cff;
+      --yt: #ff0033;
+      --ok: #3ddc97;
+      --danger: #ff6b6b;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      min-height: 100vh;
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: linear-gradient(var(--bg) 88%, transparent);
+      padding: calc(12px + env(safe-area-inset-top)) 14px 10px;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-width: 780px;
+      margin: 0 auto 8px;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    h1 small {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 400;
+      margin-left: 6px;
+    }
+
+    .actions-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, .15);
+    }
+
+    .btn-yt {
+      background: var(--yt);
+      color: #fff;
+    }
+
+    .btn-ok {
+      background: var(--ok);
+      color: #003820;
+    }
+
+    .btn-danger {
+      background: rgba(255, 107, 107, .16);
+      color: var(--danger);
+      border: 1px solid rgba(255, 107, 107, .35);
+    }
+
+    .settings-box {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: none;
+    }
+
+    .settings-box.open {
+      display: block;
+    }
+
+    .settings-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .settings-row input {
+      flex: 1;
+      min-width: 220px;
+      font-size: 14px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .15);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+
+    .status-line {
+      max-width: 780px;
+      margin: 6px auto 0;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 8px 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .card.done {
+      opacity: .55;
+    }
+
+    .num {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--accent2);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .card:first-child:not(.done) .num {
+      background: var(--ok);
+      color: #003820;
+    }
+
+    .info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .meta {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .tag {
+      background: var(--panel2);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+    }
+
+    .keytag {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .btns {
+      display: flex;
+      gap: 6px;
+      flex: none;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 16px;
+      line-height: 1.8;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 20px);
+      background: #fff;
+      color: #111;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: .2s;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast.err {
+      background: var(--danger);
+      color: #fff;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="top">
+      <h1>🎛️ 主持人 YT 控場清單 <small id="countLabel">0 首待播</small></h1>
+      <div class="actions-bar">
+        <button class="btn-secondary" id="toggleDoneBtn">顯示已唱</button>
+        <button class="btn-secondary" id="refreshBtn">↻ 立即更新</button>
+        <button class="btn-secondary" id="settingsBtn">⚙ 連線設定</button>
+      </div>
+    </div>
+
+    <div class="settings-box" id="settingsBox">
+      <div class="settings-row">
+        <input id="gasUrlInput" type="text"
+          placeholder="貼上 Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec)">
+        <button class="btn-primary" id="saveUrlBtn">儲存</button>
+        <button class="btn-danger" id="clearDoneBtn">清除已唱紀錄</button>
+      </div>
+    </div>
+
+    <div class="status-line">
+      <span id="statusText">每 5 秒自動同步 Google Sheets…</span>
+      <span>提示：只有本機裝置開啟 YouTube 投放 (Cast) 至電視</span>
+    </div>
+  </header>
+
+  <main>
+    <div id="queueList"></div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CONFIG = {
+      STORAGE_GAS_URL_KEY: "yt_gas_queue_url_v1",
+      GAS_QUEUE_URL: "https://script.google.com/macros/s/AKfycbwVHJvZlfeRm2t5px7OWecgiF8vhTRxvaeeNZUbsbwzHzC_Dp8L-KCkUAuJmtcPeldMJg/exec",
+      PARTY_CODE: "84",
+      POLL_INTERVAL_MS: 2000
+    };
+
+
+    const $ = id => document.getElementById(id);
+    let showDone = false;
+    let pollTimer = null;
+
+    function getGasUrl() {
+      return (localStorage.getItem(CONFIG.STORAGE_GAS_URL_KEY) || CONFIG.GAS_QUEUE_URL || "").trim();
+    }
+
+
+    function toast(msg, err) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = "toast show" + (err ? " err" : "");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => t.className = "toast", 2200);
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "";
+      try {
+        const d = new Date(iso);
+        return d.toLocaleTimeString("zh-Hant", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      } catch (_) {
+        return "";
+      }
+    }
+
+    async function fetchQueue(silent = false) {
+      const url = getGasUrl();
+      if (!url) {
+        $("settingsBox").classList.add("open");
+        $("statusText").textContent = "請先填入 Google Apps Script Web App URL";
+        $("queueList").innerHTML = `<div class="empty">尚未設定 Google Sheets 連線網址<br>請在上方填入部署好的 Web App URL 並按「儲存」</div>`;
+        return;
+      }
+
+      try {
+        const sep = url.includes("?") ? "&" : "?";
+        const res = await fetch(`${url}${sep}action=list&all=${showDone ? "1" : "0"}&_=${Date.now()}`, { cache: "no-cache" });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error((data && data.error) || "回傳格式錯誤");
+        }
+        renderList(data.items || []);
+        const nowStr = new Date().toLocaleTimeString("zh-Hant", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        $("statusText").textContent = `最後同步：${nowStr}（每 3 秒自動更新）`;
+      } catch (err) {
+        $("statusText").textContent = "同步失敗，請確認網路與 Apps Script 部署權限";
+        if (!silent) toast("無法取得清單：" + err.message, true);
+      }
+    }
+
+    async function postAction(payload, okMsg) {
+      const url = getGasUrl();
+      if (!url) return;
+      const bodyObj = Object.assign({ party_code: CONFIG.PARTY_CODE }, payload);
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(bodyObj)
+        });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || "操作失敗");
+        if (okMsg) toast(okMsg);
+        fetchQueue(true);
+      } catch (err) {
+        toast("操作失敗：" + err.message, true);
+      }
+    }
+
+    function renderList(items) {
+      const pendingCount = items.filter(i => i.status !== "done").length;
+      $("countLabel").textContent = `${pendingCount} 首待播`;
+
+      const box = $("queueList");
+      if (!items.length) {
+        box.innerHTML = `<div class="empty">目前沒有${showDone ? "任何" : "待播"}點歌<br>等待訪客從 <b>youtube_karaoke.html</b> 送出歌曲…</div>`;
+        return;
+      }
+
+      box.replaceChildren(...items.map((it, idx) => {
+        const card = document.createElement("div");
+        card.className = "card" + (it.status === "done" ? " done" : "");
+
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = it.status === "done" ? "✓" : String(idx + 1);
+
+        const info = document.createElement("div");
+        info.className = "info";
+
+        const title = document.createElement("div");
+        title.className = "title";
+        title.textContent = it.title;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = `${it.artist || "未標註歌手"}`;
+
+        if (it.key) {
+          const kt = document.createElement("span");
+          kt.className = "tag keytag";
+          kt.textContent = `Key ${it.key}`;
+          meta.appendChild(kt);
+        }
+        const ut = document.createElement("span");
+        ut.className = "tag";
+        ut.textContent = `點歌：${it.user || "訪客"}`;
+        meta.appendChild(ut);
+
+        const ts = formatTime(it.timestamp);
+        if (ts) {
+          const tt = document.createElement("span");
+          tt.textContent = ts;
+          meta.appendChild(tt);
+        }
+
+        info.append(title, meta);
+
+        const btns = document.createElement("div");
+        btns.className = "btns";
+
+        const playBtn = document.createElement("button");
+        playBtn.className = "btn-yt";
+        playBtn.textContent = "▶ 播放";
+        playBtn.onclick = () => {
+          const watchUrl = it.url || `https://www.youtube.com/watch?v=${it.vid}`;
+          window.open(watchUrl, "_blank", "noopener");
+        };
+
+        const statusBtn = document.createElement("button");
+        if (it.status === "done") {
+          statusBtn.className = "btn-secondary";
+          statusBtn.textContent = "↺ 恢復";
+          statusBtn.onclick = () => postAction({ action: "restore", id: it.id }, `已恢復「${it.title}」`);
+        } else {
+          statusBtn.className = "btn-ok";
+          statusBtn.textContent = "✓ 已唱";
+          statusBtn.onclick = () => postAction({ action: "done", id: it.id }, `已標記「${it.title}」唱完`);
+        }
+
+        const rmBtn = document.createElement("button");
+        rmBtn.className = "btn-danger";
+        rmBtn.textContent = "✕";
+        rmBtn.title = "移除";
+        rmBtn.onclick = () => {
+          if (confirm(`確定移除「${it.title}」？`)) {
+            postAction({ action: "remove", id: it.id }, `已移除「${it.title}」`);
+          }
+        };
+
+        btns.append(playBtn, statusBtn, rmBtn);
+        card.append(num, info, btns);
+        return card;
+      }));
+    }
+
+    $("settingsBtn").addEventListener("click", () => {
+      $("gasUrlInput").value = getGasUrl();
+      $("settingsBox").classList.toggle("open");
+    });
+
+    $("saveUrlBtn").addEventListener("click", () => {
+      const val = $("gasUrlInput").value.trim();
+      localStorage.setItem(CONFIG.STORAGE_GAS_URL_KEY, val);
+      $("settingsBox").classList.remove("open");
+      toast("已儲存連線網址 ✓");
+      fetchQueue(false);
+    });
+
+    $("refreshBtn").addEventListener("click", () => fetchQueue(false));
+
+    $("toggleDoneBtn").addEventListener("click", () => {
+      showDone = !showDone;
+      $("toggleDoneBtn").textContent = showDone ? "隱藏已唱" : "顯示已唱";
+      fetchQueue(true);
+    });
+
+
+    $("clearDoneBtn").addEventListener("click", () => {
+      if (confirm("確定清除所有「已唱」紀錄？")) {
+        postAction({ action: "clear_done" }, "已清除已唱紀錄");
+      }
+    });
+
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(() => {
+        if (!document.hidden) fetchQueue(true);
+      }, CONFIG.POLL_INTERVAL_MS);
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        fetchQueue(true);
+      }
+    });
+
+    // Init
+    $("gasUrlInput").value = getGasUrl();
+    fetchQueue(true);
+    startPolling();
+  </script>
+
+
+
+
+
+
+
+</body>
+
+</html>

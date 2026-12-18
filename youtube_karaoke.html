@@ -718,7 +718,7 @@
         spellcheck="false" placeholder="搜尋歌名、歌手、Key">
       <button id="clear" aria-label="清除">✕</button>
     </div>
-    <div class="hint" id="hint">點選「▶ 播放」在手機開啟 YouTube 後，直接按右上角 <b>投放 (Cast)</b> 送到電視</div>
+    <div class="hint" id="hint">點選「<b>＋ 送出點歌</b>」會送到主持人清單，避免多人手機同時投放電視互相切歌；要自己試聽請按「✎」編輯視窗內的預覽連結</div>
     <div class="chips" id="chips"></div>
   </header>
 
@@ -751,6 +751,24 @@
       <span class="title-left">匯入 / 管理 YouTube 歌單</span>
       <button type="button" data-close onclick="closeSheets(false)">✕</button>
     </h2>
+
+
+    <div class="card-box" id="gasSettingsBox" hidden style="display:none;">
+      <h3>0. 共享點歌連線設定（Google Sheets）</h3>
+      <p>
+        填入部署好的 Google Apps Script <b>Web App URL</b> 後，訪客按「＋ 送出點歌」會直接寫入 <code>YT_Queue</code> 工作表，由主持人裝置統一播放投放。
+      </p>
+      <div class="form-grid">
+        <label style="font-size:12px;color:var(--muted);">你的稱呼（選填，顯示在主持人點歌清單）</label>
+        <input id="guestNameInput" type="text" placeholder="例如：Gary、Amy">
+        <label style="font-size:12px;color:var(--muted);">Google Apps Script Web App URL</label>
+        <input id="gasUrlInput" type="text" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+      </div>
+      <div class="btn-row">
+        <button type="button" class="primary-btn" id="saveGasUrlBtn">儲存設定</button>
+        <button type="button" class="secondary-btn" id="testGasUrlBtn">測試連線</button>
+      </div>
+    </div>
 
     <div class="card-box">
       <h3>1. 從檔案批量匯入（CSV / TSV / TXT / JSON）</h3>
@@ -803,6 +821,7 @@
       </div>
       <div class="btn-row">
         <button type="button" class="primary-btn" id="saveEditBtn">儲存修改</button>
+        <button type="button" class="secondary-btn" id="previewEditSongBtn">▶ 本機試聽</button>
         <button type="button" class="danger-btn" id="deleteSingleSongBtn">刪除此首歌曲</button>
       </div>
     </div>
@@ -817,6 +836,11 @@
       STORAGE_DB_KEY: "yt_extra_songs_v1",
       STORAGE_QUEUE_KEY: "yt_extra_queue_v1",
       STORAGE_KEYS_KEY: "yt_extra_song_keys_v1",
+      STORAGE_GAS_URL_KEY: "yt_gas_queue_url_v1",
+      STORAGE_USER_KEY: "yt_guest_name_v1",
+      GAS_QUEUE_URL: "",
+      PARTY_CODE: "84",
+      MAX_TITLE_LEN: 120,
     };
 
     const $ = id => document.getElementById(id);
@@ -898,10 +922,74 @@
       return `https://www.youtube.com/watch?v=${song.vid}`;
     }
 
+    function getGasUrl() {
+      return (localStorage.getItem(CONFIG.STORAGE_GAS_URL_KEY) || CONFIG.GAS_QUEUE_URL || "").trim();
+    }
+
+    function getGuestName() {
+      return (localStorage.getItem(CONFIG.STORAGE_USER_KEY) || "").trim() || "訪客";
+    }
+
+    async function sendSongToHostQueue(song, triggerBtn) {
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        toast("尚未設定 Google Sheets 網址，請點「📂 匯入 / 新增」填入", true);
+        openUploadSheet();
+        return;
+      }
+
+      const cleanTitle = String(song.title || "").trim();
+      if (!cleanTitle) {
+        toast("歌名不可為空白", true);
+        return;
+      }
+      if ([...cleanTitle].length > CONFIG.MAX_TITLE_LEN) {
+        toast(`歌名長度不可超過 ${CONFIG.MAX_TITLE_LEN} 字`, true);
+        return;
+      }
+
+      const payload = {
+        action: "add",
+        party_code: CONFIG.PARTY_CODE,
+        title: cleanTitle,
+        artist: song.artist || "",
+        vid: song.vid || extractVideoId(song.url || "") || "",
+        url: buildWatchUrl(song),
+        key: keys[song.id] || song.key || "",
+        user: getGuestName()
+      };
+
+      const oldLabel = triggerBtn ? triggerBtn.textContent : "";
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = "送出中...";
+      }
+
+      try {
+        // 使用 text/plain 避免 Google Apps Script CORS 預檢 (preflight) 問題
+        const res = await fetch(gasUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          toast(`已送出「${song.title}」到主持人清單 ✓`);
+        } else {
+          toast("送出失敗：" + ((data && data.error) || "未知錯誤"), true);
+        }
+      } catch (err) {
+        toast("無法連線至 Google Sheets，請檢查網址與權限", true);
+      } finally {
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = oldLabel || "＋ 送出點歌";
+        }
+      }
+    }
+
     function playOnYouTube(song) {
-      const watchUrl = buildWatchUrl(song);
-      toast(`開啟 YouTube：${song.title}`);
-      window.location.href = watchUrl;
+      sendSongToHostQueue(song, null);
     }
 
     function normalizeSongRecord(raw) {
@@ -1253,8 +1341,8 @@
           el("span", { class: "tag keytag", "data-id": s.id }, keyText(s.id))
         );
 
-        const playBtn = el("button", { class: "yt-play" }, "▶ 播放");
-        playBtn.addEventListener("click", () => playOnYouTube(s));
+        const playBtn = el("button", { class: "yt-play" }, "＋ 送出");
+        playBtn.addEventListener("click", () => sendSongToHostQueue(s, playBtn));
 
         const addBtn = el("button", { class: "req", "data-id": s.id }, isQueued(s.id) ? "已選" : "+待唱");
         if (isQueued(s.id)) addBtn.disabled = true;
@@ -1295,6 +1383,8 @@
     }
 
     function openUploadSheet() {
+      $("gasUrlInput").value = getGasUrl();
+      $("guestNameInput").value = localStorage.getItem(CONFIG.STORAGE_USER_KEY) || "";
       openSheet("uploadSheet");
     }
 
@@ -1392,7 +1482,7 @@
       $("actions").hidden = !queue.length;
       if (!queue.length) {
         box.replaceChildren(
-          el("div", { class: "empty" }, "目前沒有待唱歌曲", el("br"), "可在清單點「+待唱」暫存，或直接按「▶ 播放」開 YouTube 投放")
+          el("div", { class: "empty" }, "目前沒有待唱歌曲", el("br"), "可在清單點「+待唱」暫存，或直接按「＋ 送出」送到主持人清單")
         );
         return;
       }
@@ -1428,7 +1518,7 @@
             ),
             el("div", { class: "a" },
               el("span", { class: "artist" }, `${it.artist || "—"} · ${len}字`),
-              el("button", { class: "send-one", onclick: () => playOnYouTube(it) }, "▶ 播放"),
+              el("button", { class: "send-one", onclick: e => sendSongToHostQueue(it, e.currentTarget) }, "＋ 送出"),
               el("button", { class: "rm", onclick: () => removeFromQueue(it.id) }, "移除")
             )
           )
@@ -1549,6 +1639,10 @@
         toast("請輸入歌名與有效的 YouTube 連結或 11 碼 ID", true);
         return;
       }
+      if (rec.tlen > CONFIG.MAX_TITLE_LEN) {
+        toast(`歌名長度不可超過 ${CONFIG.MAX_TITLE_LEN} 字`, true);
+        return;
+      }
       if (rec.key) {
         keys[rec.id] = rec.key;
         saveKeys();
@@ -1603,6 +1697,10 @@
 
       if (!updatedRec) {
         toast("請確認歌名與有效的 YouTube 連結或 ID", true);
+        return;
+      }
+      if (updatedRec.tlen > CONFIG.MAX_TITLE_LEN) {
+        toast(`歌名長度不可超過 ${CONFIG.MAX_TITLE_LEN} 字`, true);
         return;
       }
 
@@ -1670,6 +1768,44 @@
       refreshAllViews();
       closeSheets(false);
       toast(`已刪除「${target.title}」`);
+    });
+
+
+    $("saveGasUrlBtn").addEventListener("click", () => {
+      const url = $("gasUrlInput").value.trim();
+      const user = $("guestNameInput").value.trim();
+      localStorage.setItem(CONFIG.STORAGE_GAS_URL_KEY, url);
+      localStorage.setItem(CONFIG.STORAGE_USER_KEY, user);
+      toast("已儲存連線與稱呼設定 ✓");
+    });
+
+    $("testGasUrlBtn").addEventListener("click", async () => {
+      const url = $("gasUrlInput").value.trim();
+      if (!url) {
+        toast("請先填入 Google Apps Script Web App URL", true);
+        return;
+      }
+      try {
+        const res = await fetch(url + (url.includes("?") ? "&" : "?") + "action=ping", { cache: "no-cache" });
+        const data = await res.json();
+        if (data && data.ok) {
+          toast(`連線成功！工作表 ${data.sheet} 目前有 ${data.rows} 筆紀錄 ✓`);
+        } else {
+          toast("連線失敗：" + ((data && data.error) || "回傳格式錯誤"), true);
+        }
+      } catch (err) {
+        toast("無法連線，請確認部署權限設為「所有人」", true);
+      }
+    });
+
+    $("previewEditSongBtn").addEventListener("click", () => {
+      const rawUrl = $("editUrl").value.trim();
+      const vid = extractVideoId(rawUrl);
+      if (!vid) {
+        toast("請先填入有效的 YouTube 網址或 Video ID", true);
+        return;
+      }
+      window.open(`https://www.youtube.com/watch?v=${vid}`, "_blank", "noopener");
     });
 
     initSongs();
