@@ -692,6 +692,65 @@
       color: #fff;
     }
 
+    .name-modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 20px;
+    }
+
+    .name-modal-bg.open {
+      display: flex;
+    }
+
+    .name-modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 18px;
+      padding: 20px 18px;
+    }
+
+    .name-modal h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .name-modal p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .name-modal input {
+      width: 100%;
+      font-size: 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, .18);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .name-modal input:focus {
+      border-color: var(--accent);
+    }
+
+    .name-modal .primary-btn {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 15px;
+    }
+
+
     .edit-btn {
       background: var(--panel2);
       color: var(--muted);
@@ -781,19 +840,18 @@
     </div>
 
     <div class="card-box">
-      <h3>1. 從檔案批量匯入（CSV / TSV / TXT / JSON）</h3>
+      <h3>1. 歌單 JSON 匯入 / 匯出</h3>
       <p>
-        支援欄位：<b>歌名 (title)</b>、<b>歌手 (artist)</b>、<b>YouTube 連結或 ID (url)</b>、<b>Key (key)</b>。<br>
-        支援波浪號格式：<code>至少還有你~林憶蓮~男A調~伴奏~導唱丙 https://www.youtube.com/watch?v=vYOfb3lScas</code>（取前 3 欄為歌名、歌手、Key）
+        所有歌單與設定皆會自動存於瀏覽器本機（無需記路徑）；僅支援 <b>.json</b> 歌單檔。<br>
+        支援欄位：<code>title</code>、<code>artist</code>、<code>url</code>（或 <code>vid</code>）、<code>key</code>（歌名亦支援波浪號格式
+        <code>歌名~歌手~Key</code>）。
       </p>
       <label class="file-drop" for="songFileInput">
-        📁 選擇歌單檔案上傳（.csv / .txt / .tsv / .json）
+        📁 選擇歌單 JSON 檔案匯入（.json）
       </label>
-      <input id="songFileInput" type="file" accept=".csv,.tsv,.txt,.json,text/csv,text/plain,application/json" hidden>
+      <input id="songFileInput" type="file" accept=".json,application/json" hidden>
       <div class="btn-row">
-        <button type="button" class="secondary-btn" id="downloadSampleBtn">⬇ 下載 CSV 範本</button>
-        <button type="button" class="secondary-btn" id="exportJsonBtn">📤 匯出目前歌庫 (JSON)</button>
-        <button type="button" class="secondary-btn" id="exportCsvBtn">📤 匯出目前歌庫 (CSV)</button>
+        <button type="button" class="secondary-btn" id="exportJsonBtn">📤 匯出歌庫 (JSON)</button>
       </div>
     </div>
 
@@ -834,6 +892,15 @@
         <button type="button" class="secondary-btn" id="previewEditSongBtn">▶ 本機試聽</button>
         <button type="button" class="danger-btn" id="deleteSingleSongBtn">刪除此首歌曲</button>
       </div>
+    </div>
+  </div>
+
+  <div class="name-modal-bg" id="nameModalBg" role="dialog" aria-modal="true" aria-labelledby="nameModalTitle">
+    <div class="name-modal">
+      <h3 id="nameModalTitle">請輸入你的點歌名稱</h3>
+      <p>只需輸入一次，會自動保存在本機瀏覽器中，之後開啟不再跳出。</p>
+      <input id="nameModalInput" type="text" maxlength="24" placeholder="例如：Gary、Amy" autocomplete="nickname">
+      <button type="button" class="primary-btn" id="nameModalSaveBtn">儲存並開始點歌</button>
     </div>
   </div>
 
@@ -1078,134 +1145,14 @@
       try { localStorage.setItem(CONFIG.STORAGE_KEYS_KEY, JSON.stringify(keys)); } catch (e) { }
     }
 
-    function splitDelimitedLine(line, delimiter) {
-      const res = [];
-      let cur = "";
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (ch === '"') {
-          if (inQuotes && line[i + 1] === '"') {
-            cur += '"';
-            i++;
-          } else {
-            inQuotes = !inQuotes;
-          }
-        } else if (ch === delimiter && !inQuotes) {
-          res.push(cur.trim());
-          cur = "";
-        } else {
-          cur += ch;
-        }
-      }
-      res.push(cur.trim());
-      return res;
-    }
-
-    function parseSpaceOrTildeLine(line) {
-      // 支援:
-      // 至少還有你~林憶蓮~男A調~伴奏~導唱丙 https://www.youtube.com/watch?v=vYOfb3lScas
-      // 或 至少還有你 林憶蓮 https://www.youtube.com/watch?v=vYOfb3lScas 男A調
-      const urlMatch = line.match(/(https?:\/\/\S+|youtu\.be\/\S+|[a-zA-Z0-9_-]{11})(?:\s|$)/i);
-      if (!urlMatch) return null;
-      const url = urlMatch[1].trim();
-      const idx = urlMatch.index;
-      const left = line.slice(0, idx).trim();
-      const right = line.slice(idx + urlMatch[1].length).trim();
-
-      if (left.includes("~")) {
-        const meta = parseTildeMetadata(left);
-        return {
-          title: meta.title,
-          artist: meta.artist,
-          url,
-          key: meta.key || right,
-        };
-      }
-
-      const leftParts = left.split(/\s+/).filter(Boolean);
-      let title = "";
-      let artist = "";
-      if (leftParts.length >= 2) {
-        artist = leftParts.pop();
-        title = leftParts.join(" ");
-      } else if (leftParts.length === 1) {
-        title = leftParts[0];
-      }
-      return { title, artist, url, key: right };
-    }
-
-    function parseUploadedText(text, fileName) {
-      const cleanText = text.replace(/^\uFEFF/, "").trim();
+    function parseUploadedJson(text) {
+      const cleanText = String(text || "").replace(/^\uFEFF/, "").trim();
       if (!cleanText) return [];
-
-      if (cleanText.startsWith("[") || cleanText.startsWith("{") || fileName.toLowerCase().endsWith(".json")) {
-        const parsed = JSON.parse(cleanText);
-        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.songs) ? parsed.songs : []);
-        const out = arr.map(item => normalizeSongRecord(item)).filter(Boolean);
-        saveKeys();
-        return out;
-      }
-
-      const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (!lines.length) return [];
-
-      const firstLine = lines[0];
-      let delimiter = ",";
-      let useLineParser = false;
-      if (firstLine.includes("\t")) delimiter = "\t";
-      else if (firstLine.includes(",")) delimiter = ",";
-      else if (firstLine.includes("|")) delimiter = "|";
-      else if (firstLine.includes("~") || /https?:\/\/|youtu\.be\//i.test(firstLine)) useLineParser = true;
-
-      if (useLineParser) {
-        const out = [];
-        for (const l of lines) {
-          const parsedRow = parseSpaceOrTildeLine(l);
-          if (!parsedRow) continue;
-          const rec = normalizeSongRecord(parsedRow);
-          if (rec) out.push(rec);
-        }
-        saveKeys();
-        return out;
-      }
-
-      const rows = lines.map(l => splitDelimitedLine(l, delimiter));
-      let startIdx = 0;
-      const colMap = { title: 0, artist: 1, url: 2, key: 3 };
-
-      const headerLower = rows[0].map(c => c.toLowerCase());
-      const hasUrlHeader = headerLower.some(h => ["url", "link", "youtube", "網址", "連結", "vid", "id"].includes(h));
-      const hasTitleHeader = headerLower.some(h => ["title", "song", "name", "歌名", "曲名", "歌曲"].includes(h));
-
-      if (hasUrlHeader || hasTitleHeader) {
-        startIdx = 1;
-        headerLower.forEach((h, idx) => {
-          if (["title", "song", "name", "歌名", "曲名", "歌曲"].includes(h)) colMap.title = idx;
-          else if (["artist", "singer", "歌手", "演唱者", "藝人"].includes(h)) colMap.artist = idx;
-          else if (["url", "link", "youtube", "網址", "連結", "vid", "id"].includes(h)) colMap.url = idx;
-          else if (["key", "調", "調性", "升降key", "音調"].includes(h)) colMap.key = idx;
-        });
-      }
-
-      const out = [];
-      for (let i = startIdx; i < rows.length; i++) {
-        const r = rows[i];
-        if (!r.length) continue;
-        let title = r[colMap.title] || "";
-        let artist = r[colMap.artist] || "";
-        let url = r[colMap.url] || "";
-        let key = r[colMap.key] || "";
-        if (!key && r.length > 3) {
-          key = r[r.length - 1] || "";
-        }
-        if (!url && artist && extractVideoId(artist)) {
-          url = artist;
-          artist = "";
-        }
-        const rec = normalizeSongRecord({ title, artist, url, key });
-        if (rec) out.push(rec);
-      }
+      const parsed = JSON.parse(cleanText);
+      const arr = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed.songs) ? parsed.songs : []);
+      const out = arr.map(item => normalizeSongRecord(item)).filter(Boolean);
       saveKeys();
       return out;
     }
@@ -1345,7 +1292,7 @@
           el("div", { class: "empty" },
             "尚未匯入任何 YouTube 補充歌曲",
             el("br"),
-            "請點右上角「📂 匯入 / 新增」上傳 CSV / TXT / JSON 歌單檔案")
+            "請點右上角「📂 匯入 / 新增」匯入 JSON 歌單檔案")
         );
         $("more").hidden = true;
         return;
@@ -1561,12 +1508,6 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    function csvEscape(val) {
-      const s = String(val || "");
-      if (/[,"\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-      return s;
-    }
-
     let searchTimer;
     $("q").addEventListener("input", () => {
       clearTimeout(searchTimer);
@@ -1610,26 +1551,26 @@
     $("songFileInput").addEventListener("change", async e => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".json")) {
+        toast("僅支援 .json 歌單檔案", true);
+        e.target.value = "";
+        return;
+      }
       try {
         const text = await file.text();
-        const records = parseUploadedText(text, file.name);
+        const records = parseUploadedJson(text);
         if (!records.length) {
-          toast("檔案中找不到有效的歌名與 YouTube 連結", true);
+          toast("JSON 中找不到有效的歌名與 YouTube 連結", true);
         } else {
           const { added, updated } = mergeSongsIntoDb(records);
           toast(`匯入完成：新增 ${added} 首，更新 ${updated} 首 ✓`);
           closeSheets(false);
         }
       } catch (err) {
-        toast("檔案解析失敗，請確認格式正確", true);
+        toast("JSON 格式錯誤，無法匯入", true);
       } finally {
         e.target.value = "";
       }
-    });
-
-    $("downloadSampleBtn").addEventListener("click", () => {
-      const sample = "\uFEFFtitle,artist,url,key\n至少還有你,林憶蓮,https://www.youtube.com/watch?v=vYOfb3lScas,男A調\n朋友別哭,呂方,https://www.youtube.com/watch?v=9bZkp7q19f0,-1\n晴天,周杰倫,https://youtu.be/DYptgVvkVLQ,\n";
-      triggerDownload("youtube_songs_sample.csv", sample, "text/csv;charset=utf-8");
     });
 
     $("exportJsonBtn").addEventListener("click", () => {
@@ -1641,15 +1582,6 @@
         key: keys[s.id] || s.key || ""
       }));
       triggerDownload("yt_songs.json", JSON.stringify(data, null, 2), "application/json;charset=utf-8");
-    });
-
-    $("exportCsvBtn").addEventListener("click", () => {
-      if (!songs.length) { toast("目前歌庫沒有歌曲可匯出", true); return; }
-      const lines = [
-        "title,artist,url,key",
-        ...songs.map(s => `${csvEscape(s.title)},${csvEscape(s.artist)},${csvEscape(s.url)},${csvEscape(keys[s.id] || s.key || "")}`)
-      ];
-      triggerDownload("yt_songs.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
     });
 
     $("addSingleBtn").addEventListener("click", () => {
@@ -1831,7 +1763,53 @@
       window.open(`https://www.youtube.com/watch?v=${vid}`, "_blank", "noopener");
     });
 
-    initSongs();
+    function getStoredGuestName() {
+      return (localStorage.getItem(CONFIG.STORAGE_USER_KEY) || "").trim();
+    }
+
+    function ensureGuestNameOnce() {
+      const existing = getStoredGuestName();
+      if (existing) return Promise.resolve(existing);
+
+      return new Promise(resolve => {
+        const bg = $("nameModalBg");
+        const input = $("nameModalInput");
+        const btn = $("nameModalSaveBtn");
+        input.value = "";
+        bg.classList.add("open");
+        setTimeout(() => input.focus(), 50);
+
+        const commit = () => {
+          const val = input.value.trim();
+          if (!val) {
+            toast("請輸入名稱後再繼續", true);
+            input.focus();
+            return;
+          }
+          localStorage.setItem(CONFIG.STORAGE_USER_KEY, val);
+          if ($("guestNameInput")) $("guestNameInput").value = val;
+          bg.classList.remove("open");
+          btn.removeEventListener("click", commit);
+          input.removeEventListener("keydown", onKey);
+          toast(`已記住名稱「${val}」✓`);
+          resolve(val);
+        };
+
+        const onKey = e => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+        };
+
+        btn.addEventListener("click", commit);
+        input.addEventListener("keydown", onKey);
+      });
+    }
+
+    initSongs().then(() => {
+      ensureGuestNameOnce();
+    });
   </script>
 </body>
 

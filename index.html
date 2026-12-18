@@ -638,6 +638,14 @@
       display: block;
     }
 
+    .backup-tip {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 0 0 8px;
+    }
+
+
     .backup-box textarea {
       width: 100%;
       min-height: 82px;
@@ -690,6 +698,70 @@
     .toast.err {
       background: var(--danger);
       color: #fff;
+    }
+
+    .name-modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 20px;
+    }
+
+    .name-modal-bg.open {
+      display: flex;
+    }
+
+    .name-modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 18px;
+      padding: 20px 18px;
+    }
+
+    .name-modal h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .name-modal p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .name-modal input {
+      width: 100%;
+      font-size: 16px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, .18);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .name-modal input:focus {
+      border-color: var(--accent);
+    }
+
+    .name-modal button {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
     }
   </style>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -748,12 +820,25 @@
       <button type="button" class="backup-btn" id="importCodeBtn">📥 匯入代碼</button>
     </div>
     <div class="backup-box" id="backupBox">
+      <p class="backup-tip">
+        💡 這是歌單的備份代碼（<code>KTV1:...</code> 為系統自動打包的清單與 Key），並非亂碼。可複製傳到別支手機貼上「合併／覆蓋匯入」；也可直接輸入歌曲編號（如
+        <code>1001, 2045</code>）。
+      </p>
       <textarea id="backupText" placeholder="貼上先前匯出的歌單代碼，或輸入歌曲編號（例如 1001, 2045）"></textarea>
       <div class="backup-row">
         <button type="button" class="backup-btn" id="applyImportMerge">合併匯入</button>
         <button type="button" class="backup-btn" id="applyImportReplace">覆蓋目前清單</button>
         <button type="button" class="clearall" id="closeBackupBox">收合</button>
       </div>
+    </div>
+  </div>
+
+  <div class="name-modal-bg" id="nameModalBg" role="dialog" aria-modal="true" aria-labelledby="nameModalTitle">
+    <div class="name-modal">
+      <h3 id="nameModalTitle">請輸入你的點歌名稱</h3>
+      <p>只需輸入一次，會自動保存在本機瀏覽器中，之後開啟不再跳出。</p>
+      <input id="nameModalInput" type="text" maxlength="24" placeholder="例如：Gary、Amy" autocomplete="nickname">
+      <button type="button" id="nameModalSaveBtn">儲存並開始點歌</button>
     </div>
   </div>
 
@@ -1424,10 +1509,56 @@
     $("bg").addEventListener("click", () => closeSheets(false));
     document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheets(false)));
 
+    const STORAGE_USER_KEY = "yt_guest_name_v1";
+
+    function getStoredGuestName() {
+      return (localStorage.getItem(STORAGE_USER_KEY) || "").trim();
+    }
+
+    function ensureGuestNameOnce() {
+      const existing = getStoredGuestName();
+      if (existing) return Promise.resolve(existing);
+
+      return new Promise(resolve => {
+        const bg = $("nameModalBg");
+        const input = $("nameModalInput");
+        const btn = $("nameModalSaveBtn");
+        input.value = "";
+        bg.classList.add("open");
+        setTimeout(() => input.focus(), 50);
+
+        const commit = () => {
+          const val = input.value.trim();
+          if (!val) {
+            toast("請輸入名稱後再繼續", true);
+            input.focus();
+            return;
+          }
+          localStorage.setItem(STORAGE_USER_KEY, val);
+          bg.classList.remove("open");
+          btn.removeEventListener("click", commit);
+          input.removeEventListener("keydown", onKey);
+          toast(`已記住名稱「${val}」✓`);
+          resolve(val);
+        };
+
+        const onKey = e => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+        };
+
+        btn.addEventListener("click", commit);
+        input.addEventListener("keydown", onKey);
+      });
+    }
+
     /* ---------- 啟動 ---------- */
     initMqtt();
     loadSongs().catch(() => { $("list").replaceChildren(el("div", { class: "empty" }, "歌單載入失敗，請重新整理")); });
     updateList();
+    ensureGuestNameOnce();
   </script>
 </body>
 
