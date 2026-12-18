@@ -295,6 +295,16 @@
       background: var(--yt-hover);
     }
 
+    .yt-play.sent {
+      background: var(--ok);
+      color: #003820;
+    }
+
+    .yt-play.sent:hover {
+      background: #33c586;
+    }
+
+
     .req {
       background: var(--panel2);
       color: var(--text);
@@ -838,6 +848,7 @@
       STORAGE_KEYS_KEY: "yt_extra_song_keys_v1",
       STORAGE_GAS_URL_KEY: "yt_gas_queue_url_v1",
       STORAGE_USER_KEY: "yt_guest_name_v1",
+      STORAGE_SENT_KEY: "yt_extra_sent_v1",
       GAS_QUEUE_URL: "https://script.google.com/macros/s/AKfycbzBl-4jAKytLOVue1MEoSNzDV1YgkRGfV0Q0oJ91NVOCcxDPkyYM3XYoWiFdjJE2rX_Fw/exec",
       PARTY_CODE: "84",
       MAX_TITLE_LEN: 15,
@@ -855,6 +866,16 @@
 
     let queue = [];
     try { queue = JSON.parse(localStorage.getItem(CONFIG.STORAGE_QUEUE_KEY) || "[]"); } catch (e) { queue = []; }
+
+    let sentIds = new Set();
+    try {
+      const savedSent = JSON.parse(localStorage.getItem(CONFIG.STORAGE_SENT_KEY) || "[]");
+      if (Array.isArray(savedSent)) sentIds = new Set(savedSent);
+    } catch (e) { sentIds = new Set(); }
+
+    function saveSentIds() {
+      try { localStorage.setItem(CONFIG.STORAGE_SENT_KEY, JSON.stringify([...sentIds])); } catch (e) { }
+    }
 
     let keys = {};
     try { keys = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS_KEY) || "{}"); } catch (e) { keys = {}; }
@@ -974,6 +995,9 @@
         });
         const data = await res.json();
         if (data && data.ok) {
+          sentIds.add(song.id);
+          saveSentIds();
+          refreshCardButtons();
           toast(`已送出「${song.title}」到主持人清單 ✓`);
         } else {
           toast("送出失敗：" + ((data && data.error) || "未知錯誤"), true);
@@ -983,7 +1007,9 @@
       } finally {
         if (triggerBtn) {
           triggerBtn.disabled = false;
-          triggerBtn.textContent = oldLabel || "＋ 送出點歌";
+          const isSent = sentIds.has(song.id);
+          triggerBtn.classList.toggle("sent", isSent);
+          triggerBtn.textContent = isSent ? "✓ 已送出" : "＋ 送出";
         }
       }
     }
@@ -1341,12 +1367,9 @@
           el("span", { class: "tag keytag", "data-id": s.id }, keyText(s.id))
         );
 
-        const playBtn = el("button", { class: "yt-play" }, "＋ 送出");
+        const isSent = sentIds.has(s.id);
+        const playBtn = el("button", { class: "yt-play" + (isSent ? " sent" : ""), "data-id": s.id }, isSent ? "✓ 已送出" : "＋ 送出");
         playBtn.addEventListener("click", () => sendSongToHostQueue(s, playBtn));
-
-        const addBtn = el("button", { class: "req", "data-id": s.id }, isQueued(s.id) ? "已選" : "+待唱");
-        if (isQueued(s.id)) addBtn.disabled = true;
-        addBtn.addEventListener("click", () => addSongToQueue(s));
 
         const editBtn = el("button", { class: "edit-btn", title: "編輯歌曲" }, "✎");
         editBtn.addEventListener("click", () => openEditSheet(s));
@@ -1360,7 +1383,7 @@
               ),
               line2
             ),
-            el("div", { class: "song-btns" }, playBtn, addBtn, editBtn)
+            el("div", { class: "song-btns" }, playBtn, editBtn)
           )
         );
       }
@@ -1375,10 +1398,10 @@
       document.querySelectorAll(".keytag[data-id]").forEach(t => {
         t.textContent = keyText(t.dataset.id);
       });
-      document.querySelectorAll(".req[data-id]").forEach(b => {
-        const q = isQueued(b.dataset.id);
-        b.disabled = q;
-        b.textContent = q ? "已選" : "+待唱";
+      document.querySelectorAll(".yt-play[data-id]").forEach(b => {
+        const isSent = sentIds.has(b.dataset.id);
+        b.classList.toggle("sent", isSent);
+        b.textContent = isSent ? "✓ 已送出" : "＋ 送出";
       });
     }
 
